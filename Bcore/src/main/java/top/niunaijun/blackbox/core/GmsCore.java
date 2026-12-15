@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.entity.pm.InstallResult;
 
 
@@ -49,6 +50,11 @@ public class GmsCore {
         return GOOGLE_APP.contains(str) || GOOGLE_SERVICE.contains(str);
     }
 
+    public static boolean isGoogleAuthority(String authority) {
+        return authority != null && (authority.contains(GMS_PKG)
+                || authority.contains(GSF_PKG) || authority.contains(VENDING_PKG));
+    }
+
     private static InstallResult installPackages(Set<String> list, int userId) {
         BlackBoxCore blackBoxCore = BlackBoxCore.get();
         for (String packageName : list) {
@@ -77,6 +83,9 @@ public class GmsCore {
     }
 
     public static InstallResult installGApps(int userId) {
+        if (BuildConfig.LITESPACE) {
+            return new InstallResult().installError("LiteSpace does not import host Google packages.");
+        }
         Set<String> googleApps = new HashSet<>();
 
         googleApps.addAll(GOOGLE_SERVICE);
@@ -175,6 +184,7 @@ public class GmsCore {
 
 
     public static boolean isSupportGms() {
+        if (BuildConfig.LITESPACE) return false;
         try {
             BlackBoxCore.getPackageManager().getPackageInfo(GMS_PKG, 0);
             return true;

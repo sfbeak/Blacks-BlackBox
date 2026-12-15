@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.List;
 
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.core.system.ServiceManager;
 import top.niunaijun.blackbox.core.system.pm.IBPackageManagerService;
@@ -131,6 +132,7 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
     
     
     private Intent createFallbackLaunchIntent(String packageName) {
+        if (BuildConfig.LITESPACE) return null;
         try {
             
             Intent intent = BlackBoxCore.getContext().getPackageManager().getLaunchIntentForPackage(packageName);
@@ -708,6 +710,7 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
     
     
     private boolean isInstalledFallback(String packageName) {
+        if (BuildConfig.LITESPACE) return false;
         try {
             
             BlackBoxCore.getContext().getPackageManager().getPackageInfo(packageName, 0);
@@ -747,6 +750,7 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
     }
 
     private ApplicationInfo createFallbackApplicationInfo(String packageName, int flags, int userId) {
+        if (BuildConfig.LITESPACE) return null;
         Log.w(TAG, "Creating fallback ApplicationInfo for " + packageName);
         ApplicationInfo info = new ApplicationInfo();
         info.packageName = packageName;
@@ -908,6 +912,7 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
     }
 
     private PackageInfo createFallbackPackageInfo(String packageName, int flags, int userId) {
+        if (BuildConfig.LITESPACE) return null;
         Log.w(TAG, "Creating fallback PackageInfo for " + packageName);
         PackageInfo info = new PackageInfo();
         info.packageName = packageName;

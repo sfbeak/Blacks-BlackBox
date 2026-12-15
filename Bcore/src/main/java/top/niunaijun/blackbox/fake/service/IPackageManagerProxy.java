@@ -1,7 +1,6 @@
 package top.niunaijun.blackbox.fake.service;
 
 import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
@@ -25,6 +24,7 @@ import black.android.app.BRContextImpl;
 import black.android.app.ContextImpl;
 import black.android.content.pm.BRPackageManager;
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.core.GmsCore;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.core.env.AppSystemEnv;
 import top.niunaijun.blackbox.core.env.SamsungHealthCompat;
@@ -367,21 +367,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             if (shouldHideHostSamsungAccountForSamsungHealth(packageName)) {
                 return null;
             }
-            
-            
-            if ("com.android.vending".equals(packageName)) {
-                PackageInfo fake = createFakeGooglePlayServicesPackageInfo();
-                // Privacy-first (OG): by default keep Play Store fully fake.
-                // If needed for compatibility, allow an explicit opt-in fallback.
-                if (shouldAttachSigningInfo(flags) && isHostSigningFallbackEnabled()) {
-                    PackageInfo real = tryGetRealHostPackageInfo(who, method, args);
-                    if (real != null) {
-                        attachSigningInfo(fake, real);
-                    }
-                }
-                return fake;
-            }
-            
+
             PackageInfo packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(packageName, flags, BlackBoxCore.getUserId());
             if (packageInfo != null) {
                 
@@ -403,77 +389,6 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 return method.invoke(who, args);
             }
             return null;
-        }
-
-        private boolean shouldAttachSigningInfo(int flags) {
-            // GET_SIGNATURES is deprecated but still used by some libs.
-            final int GET_SIGNATURES = 0x00000040;
-            // GET_SIGNING_CERTIFICATES replaces GET_SIGNATURES on P+.
-            final int GET_SIGNING_CERTIFICATES = 0x08000000;
-            return (flags & (GET_SIGNATURES | GET_SIGNING_CERTIFICATES)) != 0;
-        }
-
-        private boolean isHostSigningFallbackEnabled() {
-            try {
-                Context context = BlackBoxCore.getContext();
-                if (context == null) {
-                    return false;
-                }
-                String prefsName = context.getPackageName() + "_preferences";
-                return context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
-                        .getBoolean("host_signing_fallback", false);
-            } catch (Throwable ignored) {
-            }
-            return false;
-        }
-
-        private PackageInfo tryGetRealHostPackageInfo(Object who, Method method, Object[] args) {
-            try {
-                Object[] argsCopy = args != null ? args.clone() : null;
-                if (argsCopy == null) {
-                    return null;
-                }
-                MethodParameterUtils.replaceUserIdIfNeeded(argsCopy, argsCopy.length - 1);
-                Object out = method.invoke(who, argsCopy);
-                return (out instanceof PackageInfo) ? (PackageInfo) out : null;
-            } catch (Throwable ignored) {
-            }
-            return null;
-        }
-
-        private void attachSigningInfo(PackageInfo target, PackageInfo source) {
-            if (target == null || source == null) {
-                return;
-            }
-            try {
-                if (source.signingInfo != null) {
-                    target.signingInfo = source.signingInfo;
-                }
-            } catch (Throwable ignored) {
-            }
-            try {
-                if (source.signatures != null && source.signatures.length > 0) {
-                    target.signatures = source.signatures;
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-        
-        private PackageInfo createFakeGooglePlayServicesPackageInfo() {
-            PackageInfo packageInfo = new PackageInfo();
-            packageInfo.packageName = "com.android.vending";
-            packageInfo.versionName = "33.8.16-21";
-            packageInfo.versionCode = 83381621;
-            
-            ApplicationInfo appInfo = new ApplicationInfo();
-            appInfo.packageName = "com.android.vending";
-            appInfo.name = "Google Play Store";
-            appInfo.flags = ApplicationInfo.FLAG_SYSTEM;
-            appInfo.uid = 10001; 
-            packageInfo.applicationInfo = appInfo;
-            
-            Slog.d(TAG, "GetPackageInfo: Providing fake Google Play Services info");
-            return packageInfo;
         }
     }
 
@@ -719,6 +634,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             }
             ProviderInfo providerInfo = BlackBoxCore.getBPackageManager().resolveContentProvider(authority, flags, BActivityThread.getUserId());
             if (providerInfo == null) {
+                if (GmsCore.isGoogleAuthority(authority)) return null;
                 providerInfo = BlackBoxCore.getPackageManager().resolveContentProvider(authority, flags);
                 if (providerInfo != null && AppSystemEnv.isOpenPackage(providerInfo.packageName)) {
                     return providerInfo;
@@ -758,7 +674,8 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             
-            return "com.android.vending";
+            // A local file import has no recorded store installer.
+            return null;
         }
     }
 

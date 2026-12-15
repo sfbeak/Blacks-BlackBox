@@ -37,6 +37,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.core.GmsCore;
 import top.niunaijun.blackbox.core.env.BEnvironment;
 import top.niunaijun.blackbox.core.system.BProcessManagerService;
@@ -1379,6 +1380,10 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
 
             
             String packageName = packageArchiveInfo.packageName;
+            if (BuildConfig.LITESPACE && option.isFlag(InstallOption.FLAG_SYSTEM)
+                    && GmsCore.isGoogleAppOrService(packageName)) {
+                return result.installError(packageName, "Host Google components cannot be imported.");
+            }
             installingPackageName = packageName;
             recoverUninstallTransactions(packageName);
             String hostPackageName = BlackBoxCore.getHostPkg();
