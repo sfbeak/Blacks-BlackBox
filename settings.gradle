@@ -47,3 +47,5 @@ include ':blackbox-gallery-stub'
 include(":black-reflection")
 include(":compiler")
 include ':Bcore'
+
+include ':probe-client', ':probe-service'

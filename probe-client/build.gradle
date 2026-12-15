@@ -1,0 +1,30 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+android {
+    namespace "org.litespace.probe.client"
+    compileSdk rootProject.ext.compileSdkVersion
+
+    // Exercise the two ends of the protocol together on the JVM only.
+    sourceSets.test.java.srcDir '../probe-service/src/main/java'
+    testOptions.unitTests.includeAndroidResources = true
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+
+    defaultConfig {
+        applicationId "org.litespace.probe.client"
+        minSdk rootProject.ext.minSdk
+        targetSdk rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0"
+    }
+}
+
+dependencies {
+    testImplementation libs.junit
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}

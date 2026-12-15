@@ -1,0 +1,21 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+android {
+    namespace "org.litespace.probe.service"
+    compileSdk rootProject.ext.compileSdkVersion
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+
+    defaultConfig {
+        applicationId "org.litespace.probe.service"
+        minSdk rootProject.ext.minSdk
+        targetSdk rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0"
+    }
+}
