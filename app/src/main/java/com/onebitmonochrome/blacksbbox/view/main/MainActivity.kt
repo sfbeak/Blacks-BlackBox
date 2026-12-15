@@ -396,13 +396,20 @@ class MainActivity : LoadingActivity() {
 
     private fun initViewPager(restoredUserId: Int?) {
         try {
-            val userList = BlackBoxCore.get().users
-            userList.forEach { fragmentList.add(AppsFragment.newInstance(it.id)) }
-
-            fragmentList.add(AppsFragment.newInstance(userList.size))
-            val defaultUserId = userList.firstOrNull()?.id
-                    ?: getPageUserId(0)
-                    ?: 0
+            if (BuildConfig.LITESPACE) {
+                // createUser reopens existing data. The second space is created on first import.
+                if (BlackBoxCore.get().createUser(0) == null) {
+                    showErrorDialog("无法打开 User 0，请稍后重试。")
+                    return
+                }
+                fragmentList.add(AppsFragment.newInstance(0))
+                fragmentList.add(AppsFragment.newInstance(1))
+            } else {
+                val userList = BlackBoxCore.get().users
+                userList.forEach { fragmentList.add(AppsFragment.newInstance(it.id)) }
+                fragmentList.add(AppsFragment.newInstance(userList.size))
+            }
+            val defaultUserId = getPageUserId(0) ?: 0
             val selectedUserId = restoredUserId
                     ?.takeIf { savedId -> fragmentList.indices.any { getPageUserId(it) == savedId } }
                     ?: defaultUserId
@@ -766,6 +773,7 @@ class MainActivity : LoadingActivity() {
     }
 
     fun scanUser() {
+        if (BuildConfig.LITESPACE) return
         try {
             val userList = BlackBoxCore.get().users
 

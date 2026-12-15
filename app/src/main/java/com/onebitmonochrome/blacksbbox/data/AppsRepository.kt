@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.lifecycle.MutableLiveData
 import java.io.File
 import top.niunaijun.blackbox.BlackBoxCore
+import top.niunaijun.blackbox.BuildConfig
 import top.niunaijun.blackbox.utils.AbiUtils
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.app.AppManager
@@ -549,6 +550,8 @@ class AppsRepository {
 
     
     private fun scanUser() {
+        // A transient empty app list must never cause deletion of a test space.
+        if (BuildConfig.LITESPACE) return
         try {
             val blackBoxCore = BlackBoxCore.get()
             val userList = blackBoxCore.users
