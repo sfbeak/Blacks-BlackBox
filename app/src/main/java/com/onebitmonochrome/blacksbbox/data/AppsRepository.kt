@@ -427,8 +427,7 @@ class AppsRepository {
             Log.i(
                 TAG,
                 "installApk: userId=$userId scheme=${scheme ?: "<none>"} " +
-                    "isContentOrFileUri=$isContentOrFileUri isLocalFilePath=$isLocalFilePath " +
-                    "source=$normalizedSource"
+                    "isContentOrFileUri=$isContentOrFileUri isLocalFilePath=$isLocalFilePath"
             )
 
             

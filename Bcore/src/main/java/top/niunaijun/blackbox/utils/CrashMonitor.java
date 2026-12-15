@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.app.BActivityThread;
 
 
@@ -282,7 +283,7 @@ public class CrashMonitor {
             }
             
             
-            writeCrashLog(crashInfo);
+            if (!BuildConfig.LITESPACE) writeCrashLog(crashInfo);
             
         } catch (Exception e) {
             Slog.e(TAG, "Error handling crash: " + e.getMessage());
