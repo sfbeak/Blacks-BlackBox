@@ -1,0 +1,247 @@
+package top.niunaijun.blackbox.fake.service;
+
+import android.app.IServiceConnection;
+import android.content.ComponentName;
+import android.os.IBinder;
+import android.content.Intent;
+import android.content.pm.ResolveInfo;
+import android.content.pm.ServiceInfo;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.mockito.MockedStatic;
+
+import java.lang.reflect.Method;
+
+import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.app.BActivityThread;
+import top.niunaijun.blackbox.app.dispatcher.AppServiceDispatcher;
+import top.niunaijun.blackbox.entity.AppConfig;
+import top.niunaijun.blackbox.fake.delegate.ServiceConnectionDelegate;
+import top.niunaijun.blackbox.fake.frameworks.BActivityManager;
+import top.niunaijun.blackbox.fake.frameworks.BPackageManager;
+import top.niunaijun.blackbox.proxy.ProxyManifest;
+
+import static org.junit.Assert.*;
+import static org.mockito.Mockito.*;
+
+public class ServiceIsolationTest {
+    private static final String SERVICE = "org.litespace.probe.service";
+    private static final String HOST = "com.onebitmonochrome.blacksbbox.devtest";
+    private final BPackageManager packages = mock(BPackageManager.class);
+    private final BActivityManager activities = mock(BActivityManager.class);
+    private final Intent request = mock(Intent.class);
+    private final Intent stub = mock(Intent.class);
+    private final ResolveInfo local = new ResolveInfo();
+    private MockedStatic<BlackBoxCore> core;
+    private MockedStatic<BActivityThread> thread;
+    private int hostBinds;
+    private int proxyBinds;
+    private int hostResolutions;
+
+    @Before public void setUp() {
+        core = mockStatic(BlackBoxCore.class);
+        thread = mockStatic(BActivityThread.class);
+        BlackBoxCore box = mock(BlackBoxCore.class);
+        core.when(BlackBoxCore::get).thenReturn(box);
+        when(box.isBlackProcess()).thenReturn(true);
+        core.when(BlackBoxCore::getBPackageManager).thenReturn(packages);
+        core.when(BlackBoxCore::getBActivityManager).thenReturn(activities);
+        core.when(BlackBoxCore::getHostPkg).thenReturn(HOST);
+        core.when(BlackBoxCore::getUserId).thenReturn(1);
+        thread.when(BActivityThread::getUserId).thenReturn(1);
+        thread.when(BActivityThread::getAppPackageName).thenReturn("org.litespace.probe.client");
+        when(request.getPackage()).thenReturn(SERVICE);
+        when(request.getAction()).thenReturn("org.litespace.probe.ECHO");
+        when(request.getIntExtra("_B_|_UserId", -1)).thenReturn(-1);
+        local.serviceInfo = new ServiceInfo();
+        local.serviceInfo.packageName = SERVICE;
+        local.serviceInfo.name = SERVICE + ".EchoService";
+        local.serviceInfo.enabled = true;
+        local.serviceInfo.exported = true;
+        ComponentName proxy = component(HOST, ProxyManifest.getProxyService(3));
+        when(stub.getComponent()).thenReturn(proxy);
+        when(stub.getIntExtra(eq("_B_|_user_id_"), anyInt())).thenReturn(1);
+        when(stub.getParcelableExtra("_B_|_service_info_")).thenReturn(local.serviceInfo);
+        when(activities.bindService(request, null, null, 1)).thenReturn(stub);
+    }
+
+    @After public void close() {
+        thread.close();
+        core.close();
+    }
+
+    private static ComponentName component(String pkg, String name) {
+        ComponentName component = mock(ComponentName.class);
+        when(component.getPackageName()).thenReturn(pkg);
+        when(component.getClassName()).thenReturn(name);
+        return component;
+    }
+
+    // The simulated host has the same service. Only its internal proxy is permitted.
+    public int bindService(Object caller, Object token, Intent intent, String type,
+                           Object connection, long flags, String pkg, int user) {
+        if (intent == stub) proxyBinds++;
+        else hostBinds++;
+        return 1;
+    }
+
+    public ResolveInfo resolveService(Intent intent, String type, long flags, int user) {
+        hostResolutions++;
+        return new ResolveInfo();
+    }
+
+    private Object bind() throws Throwable {
+        Method method = getClass().getMethod("bindService", Object.class, Object.class, Intent.class,
+                String.class, Object.class, long.class, String.class, int.class);
+        return IActivityManagerProxy.BindServiceCommon(this, method,
+                new Object[]{null, null, request, null, null, 1L, "client", 0}, 6);
+    }
+
+    @Test public void t7MissingServiceDoesNotBindHost() throws Throwable {
+        Object result = bind();
+        assertEquals(0, hostBinds);
+        assertEquals(0, proxyBinds);
+        assertEquals(0, result);
+    }
+
+    @Test public void t7LocalServiceBindsOnlyProxy() throws Throwable {
+        when(packages.resolveService(request, 0, null, 1)).thenReturn(local);
+        assertEquals(1, bind());
+        assertEquals(1, proxyBinds);
+        assertEquals(0, hostBinds);
+    }
+
+    @Test public void explicitComponentCannotSelectAnotherSpace() throws Throwable {
+        ComponentName target = component(SERVICE, local.serviceInfo.name);
+        when(request.getComponent()).thenReturn(target);
+        when(request.getPackage()).thenReturn(null);
+        when(request.getIntExtra("_B_|_UserId", -1)).thenReturn(0);
+        when(packages.resolveService(request, 0, null, 0)).thenReturn(local);
+        assertEquals(0, bind());
+        verify(packages).resolveService(request, 0, null, 1);
+        verifyNoInteractions(activities);
+        assertEquals(0, hostBinds);
+    }
+
+    @Test public void failedProxyCreationCannotBindOriginalIntent() throws Throwable {
+        when(packages.resolveService(request, 0, null, 1)).thenReturn(local);
+        when(activities.bindService(request, null, null, 1)).thenReturn(request).thenReturn(null);
+        assertEquals(0, bind());
+        assertEquals(0, bind());
+        assertEquals(0, hostBinds);
+    }
+
+    @Test public void proxyMustBelongToCallerSpace() throws Throwable {
+        when(packages.resolveService(request, 0, null, 1)).thenReturn(local);
+        when(stub.getIntExtra(eq("_B_|_user_id_"), anyInt())).thenReturn(0);
+        assertEquals(0, bind());
+        assertEquals(0, proxyBinds);
+    }
+
+    @Test public void resolutionErrorDoesNotRetryThroughHost() throws Throwable {
+        when(packages.resolveService(request, 0, null, 1)).thenThrow(new IllegalStateException());
+        assertEquals(0, bind());
+        assertEquals(0, hostBinds);
+    }
+
+    @Test public void missingServiceCannotResolveOnHost() throws Throwable {
+        Method method = getClass().getMethod("resolveService", Intent.class, String.class, long.class, int.class);
+        Object result = new IPackageManagerProxy.ResolveService().hook(this, method, new Object[]{request, null, 0L, 0});
+        assertEquals(0, hostResolutions);
+        assertNull(result);
+    }
+
+    @Test public void systemWebViewCanUsePlatform() throws Throwable {
+        when(request.getPackage()).thenReturn("com.google.android.webview");
+        assertEquals(1, bind());
+        assertEquals(1, hostBinds);
+        assertEquals(0, proxyBinds);
+    }
+
+    @Test public void t7ExplicitLocalServiceBindsOnlyProxy() throws Throwable {
+        ComponentName target = component(SERVICE, local.serviceInfo.name);
+        when(request.getPackage()).thenReturn(null);
+        when(request.getComponent()).thenReturn(target);
+        t7LocalServiceBindsOnlyProxy();
+    }
+
+    @Test public void t7ExplicitMissingServiceDoesNotBindHost() throws Throwable {
+        ComponentName target = component(SERVICE, local.serviceInfo.name);
+        when(request.getPackage()).thenReturn(null);
+        when(request.getComponent()).thenReturn(target);
+        t7MissingServiceDoesNotBindHost();
+    }
+
+    @Test public void missingGoogleServicesAreNotForwarded() throws Throwable {
+        for (String pkg : new String[]{"com.android.vending", "com.google.android.gms", "com.google.android.gsf"}) {
+            when(request.getPackage()).thenReturn(pkg);
+            t7MissingServiceDoesNotBindHost();
+        }
+    }
+
+    @Test public void cannotBindNonExportedServiceFromAnotherApp() throws Throwable {
+        local.serviceInfo.exported = false;
+        when(packages.resolveService(request, 0, null, 1)).thenReturn(local);
+        assertEquals(0, bind());
+        verifyNoInteractions(activities);
+    }
+
+    @Test public void missingStartServiceDoesNotGoToHost() throws Throwable {
+        Method method = getClass().getMethod("startService", Object.class, Intent.class, String.class);
+        Object result = new IActivityManagerProxy.StartService().hook(this, method, new Object[]{null, request, null});
+        assertNull(result);
+    }
+
+    public ComponentName startService(Object caller, Intent intent, String type) {
+        throw new AssertionError("unexpected host start");
+    }
+
+    @Test public void unbindReleasesOriginalConnection() throws Throwable {
+        IServiceConnection connection = mock(IServiceConnection.class);
+        IBinder token = mock(IBinder.class);
+        when(connection.asBinder()).thenReturn(token);
+        IServiceConnection proxy = ServiceConnectionDelegate.createProxy(connection, request);
+        Method method = getClass().getMethod("unbindService", IServiceConnection.class);
+        Object[] args = {connection};
+        new IActivityManagerProxy.UnbindService().hook(this, method, args);
+        assertSame(proxy, args[0]);
+        verify(activities).unbindService(token, 1);
+        assertNull(ServiceConnectionDelegate.getDelegate(token));
+    }
+
+    public boolean unbindService(IServiceConnection proxy) {
+        return true;
+    }
+
+    @Test public void dispatchRejectsRecycledProxyInAnotherSpace() {
+        AppConfig process = new AppConfig();
+        process.packageName = SERVICE;
+        process.userId = 0;
+        thread.when(BActivityThread::getAppConfig).thenReturn(process);
+        when(stub.getParcelableExtra("_B_|_target_")).thenReturn(request);
+        assertNull(AppServiceDispatcher.get().onBind(stub));
+        core.verify(BlackBoxCore::currentActivityThread, never());
+    }
+
+    @Test public void wrongComponentInStubIsNotSubmitted() throws Throwable {
+        when(packages.resolveService(request, 0, null, 1)).thenReturn(local);
+        ServiceInfo other = new ServiceInfo();
+        other.packageName = SERVICE;
+        other.name = "another.Service";
+        when(stub.getParcelableExtra("_B_|_service_info_")).thenReturn(other);
+        assertEquals(0, bind());
+        assertEquals(0, proxyBinds);
+    }
+
+    @Test public void queryServicesReturnsOnlyLocalResults() throws Throwable {
+        Method method = getClass().getMethod("resolveService", Intent.class, String.class, long.class, int.class);
+        IPackageManagerProxy.QueryIntentServices query = new IPackageManagerProxy.QueryIntentServices();
+        Object[] args = {request, null, 0L, 0};
+        assertEquals(java.util.Collections.emptyList(), query.hook(this, method, args));
+        when(packages.queryIntentServices(request, 0, 1)).thenReturn(java.util.Collections.singletonList(local));
+        assertEquals(java.util.Collections.singletonList(local), query.hook(this, method, args));
+        assertEquals(0, hostResolutions);
+    }
+}

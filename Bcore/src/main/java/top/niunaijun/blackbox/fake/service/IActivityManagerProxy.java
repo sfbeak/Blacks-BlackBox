@@ -10,8 +10,10 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
 import android.content.pm.ResolveInfo;
+import android.content.pm.ServiceInfo;
 import android.os.IBinder;
 import android.os.IInterface;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Log;
 
@@ -26,13 +28,12 @@ import black.android.app.BRActivityManagerOreo;
 import black.android.app.BRIActivityManagerContentProviderHolder;
 import black.android.app.BRLoadedApkReceiverDispatcher;
 import black.android.app.BRLoadedApkReceiverDispatcherInnerReceiver;
-import black.android.app.BRLoadedApkServiceDispatcher;
-import black.android.app.BRLoadedApkServiceDispatcherInnerConnection;
 import black.android.content.BRContentProviderHolderOreo;
 import black.android.content.BRContentProviderNative;
 import black.android.content.pm.BRUserInfo;
 import black.android.util.BRSingleton;
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.core.env.AppSystemEnv;
 import top.niunaijun.blackbox.core.env.SamsungHealthCompat;
@@ -54,6 +55,7 @@ import top.niunaijun.blackbox.fake.service.context.providers.VirtualMediaProvide
 import top.niunaijun.blackbox.media.BlackBoxMediaContract;
 import top.niunaijun.blackbox.proxy.ProxyManifest;
 import top.niunaijun.blackbox.proxy.record.ProxyBroadcastRecord;
+import top.niunaijun.blackbox.proxy.record.ProxyServiceRecord;
 import top.niunaijun.blackbox.proxy.record.ProxyPendingRecord;
 import top.niunaijun.blackbox.utils.MethodParameterUtils;
 import top.niunaijun.blackbox.utils.Reflector;
@@ -119,6 +121,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         } catch (SecurityException e) {
             
             String methodName = method.getName();
+            if (methodName.startsWith("bind") || "startService".equals(methodName)) throw e;
             Slog.w(TAG, "ActivityManager invoke: SecurityException in " + methodName + ", returning safe default", e);
             
             
@@ -134,6 +137,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                 return null; 
             }
         } catch (Exception e) {
+            if (method.getName().startsWith("bind") || "startService".equals(method.getName())) throw e;
             Slog.e(TAG, "ActivityManager invoke: Unexpected error in " + method.getName(), e);
             return super.invoke(proxy, method, args);
         }
@@ -326,8 +330,10 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             String resolvedType = (String) args[2];
             ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, 0, resolvedType, BActivityThread.getUserId());
             if (resolveInfo == null) {
-                return method.invoke(who, args);
+                return AppSystemEnv.isPlatformService(AppSystemEnv.servicePackage(intent))
+                        ? method.invoke(who, args) : null;
             }
+            if (!canAccessService(resolveInfo.serviceInfo)) return null;
 
             int requireForegroundIndex = getRequireForeground();
             boolean requireForeground = false;
@@ -440,103 +446,85 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         }
     }
 
-    public static Object BindServiceCommon(Object who, Method method, Object[] args,int callingPackageIndex) throws Throwable {
-        try {
-            Intent intent = (Intent) args[2];
-            String resolvedType = (String) args[3];
-            IServiceConnection connection = (IServiceConnection) args[4];
+    private static boolean canAccessService(ServiceInfo service) {
+        return service != null && service.enabled
+                && (service.applicationInfo == null || service.applicationInfo.enabled)
+                && (service.exported || service.packageName.equals(BActivityThread.getAppPackageName())
+                    || BlackBoxCore.get().isServerProcess());
+    }
 
-            
-            if (intent == null) {
-                Slog.w(TAG, "BindServiceCommon: Intent is null, proceeding with original call");
+    public static Object BindServiceCommon(Object who, Method method, Object[] args, int callingPackageIndex) throws Throwable {
+        Intent intent = (Intent) args[2];
+        if (intent == null) return 0;
+        long started = SystemClock.elapsedRealtime();
+        int userId = BActivityThread.getUserId();
+        String target = AppSystemEnv.servicePackage(intent);
+        String route = "none";
+        String result = "unavailable";
+        try {
+            // Only the container's account manager may supply a space on behalf of a guest.
+            if (BlackBoxCore.get().isServerProcess()) {
+                userId = intent.getIntExtra("_B_|_UserId", userId);
+            }
+            String resolvedType = (String) args[3];
+            ResolveInfo resolved = BlackBoxCore.getBPackageManager().resolveService(intent, 0, resolvedType, userId);
+            if (resolved == null) {
+                if (!AppSystemEnv.isPlatformService(target)) return 0;
+                route = "platform";
+                result = "forwarded";
                 return method.invoke(who, args);
             }
 
-            
-
-            int userId = intent.getIntExtra("_B_|_UserId", -1);
-            userId = userId == -1 ? BActivityThread.getUserId() : userId;
-            ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, 0, resolvedType, userId);
-            if (resolveInfo != null || AppSystemEnv.isOpenPackage(intent.getComponent())) {
-                Intent proxyIntent = BlackBoxCore.getBActivityManager().bindService(intent,
-                        connection == null ? null : connection.asBinder(),
-                        resolvedType,
-                        userId);
-                if (connection != null) {
-                    if (intent.getComponent() == null && resolveInfo != null) {
-                        intent.setComponent(new ComponentName(resolveInfo.serviceInfo.packageName, resolveInfo.serviceInfo.name));
-                    }
-                    IServiceConnection proxy = ServiceConnectionDelegate.createProxy(connection, intent);
-                    args[4] = proxy;
-
-                    WeakReference<?> weakReference = BRLoadedApkServiceDispatcherInnerConnection.get(connection).mDispatcher();
-                    if (weakReference != null) {
-                        BRLoadedApkServiceDispatcher.get(weakReference.get())._set_mConnection(proxy);
-                    }
-                }
-
-                
-                if (proxyIntent != null && proxyIntent.getComponent() != null &&
-                    proxyIntent.getComponent().getPackageName().equals(BlackBoxCore.getHostPkg())) {
-                    // Our virtual services are represented by ordinary host
-                    // proxy services. Android rejects isolated-service instance
-                    // names for those stubs, but real provider services (such as
-                    // Android WebView's renderer) need the name so the system
-                    // can create a separate isolated process for each client.
-                    if (args.length > 6
-                            && ("bindIsolatedService".equals(method.getName())
-                            || "bindServiceInstance".equals(method.getName()))
-                            && args[6] instanceof String) {
-                        args[6] = null;
-                    }
-                    int userIdIndex = callingPackageIndex + 1;
-                    if (userIdIndex < args.length && args[userIdIndex] instanceof Integer) {
-                        int hostUserId = BlackBoxCore.getHostUserId();
-                        int requestedUserId = (Integer) args[userIdIndex];
-                        if (hostUserId != 0 && (requestedUserId == 0 || requestedUserId == -1)) {
-                            Slog.d(TAG, "Remapping proxy service bind user " + requestedUserId
-                                    + " to host profile user " + hostUserId);
-                            args[userIdIndex] = hostUserId;
-                        }
-                    } else {
-                        Slog.w(TAG, "Could not identify host user argument for " + method.getName());
-                    }
-                    int flagsIndex = getFlagsIndex(args);
-                    if (flagsIndex >= 0) {
-                        int flags = MethodParameterUtils.toInt(args[flagsIndex]);
-                        flags &= ~Context.BIND_EXTERNAL_SERVICE;
-                        args[flagsIndex] = flags;
-                    }
-                }
-                args[callingPackageIndex] = BlackBoxCore.getHostPkg();
-
-                if (proxyIntent != null) {
-                    args[2] = proxyIntent;
-                    return method.invoke(who, args);
-                }
+            ServiceInfo service = resolved.serviceInfo;
+            if (!canAccessService(service) || (target != null && !target.equals(service.packageName))) {
+                result = "denied";
+                return 0;
             }
-            return method.invoke(who, args);
+            IServiceConnection connection = (IServiceConnection) args[4];
+            Intent stub = BlackBoxCore.getBActivityManager().bindService(intent,
+                    connection == null ? null : connection.asBinder(), resolvedType, userId);
+            if (!ProxyServiceRecord.matches(stub, service, userId)) {
+                result = "invalid_proxy";
+                return 0;
+            }
+            if (connection != null) {
+                if (intent.getComponent() == null) {
+                    intent.setComponent(new ComponentName(service.packageName, service.name));
+                }
+                // Keep the original connection in LoadedApk so unbind uses the same token.
+                args[4] = ServiceConnectionDelegate.createProxy(connection, intent);
+            }
+            // The Android stub is an ordinary service in the container's host profile.
+            if (callingPackageIndex == 7) args[6] = null;
+            int userIndex = callingPackageIndex + 1;
+            if (userIndex < args.length && args[userIndex] instanceof Integer) {
+                args[userIndex] = BlackBoxCore.getHostUserId();
+            }
+            if (args[5] instanceof Long) {
+                args[5] = (Long) args[5] & ~Integer.toUnsignedLong(Context.BIND_EXTERNAL_SERVICE);
+            } else {
+                args[5] = (Integer) args[5] & ~Context.BIND_EXTERNAL_SERVICE;
+            }
+            args[callingPackageIndex] = BlackBoxCore.getHostPkg();
+            args[2] = stub;
+            route = "proxy";
+            int status = (Integer) method.invoke(who, args);
+            result = status > 0 ? "submitted" : "rejected";
+            return status;
         } catch (InvocationTargetException e) {
-            Throwable cause = e.getCause();
-            Throwable failure = cause != null ? cause : e;
-            Slog.e(TAG, "BindServiceCommon: Host ActivityManager bind failed", failure);
-            throw failure;
+            result = "rejected";
+            throw e.getCause();
         } catch (Exception e) {
-            Slog.e(TAG, "BindServiceCommon: Unexpected error", e);
-            return method.invoke(who, args);
+            result = "routing_error";
+            return 0;
+        } finally {
+            if (BuildConfig.LITESPACE && "org.litespace.probe.service".equals(target)) {
+                Log.i("LiteSpaceRoute", "stage=bind space=" + userId + " target=" + route
+                        + " result=" + result + " ms=" + (SystemClock.elapsedRealtime() - started));
+            }
         }
     }
 
-    private static int getFlagsIndex(Object[] args) {
-        
-        for (int i = 5; i < args.length; i++) {
-            Object arg = args[i];
-            if (arg instanceof Integer || arg instanceof Long) {
-                return i;
-            }
-        }
-        return -1;
-    }
     @ProxyMethod("bindService")
     public static class BindService extends MethodHook {
 
@@ -589,7 +577,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                 return method.invoke(who, args);
             }
             BlackBoxCore.getBActivityManager().unbindService(iServiceConnection.asBinder(), BActivityThread.getUserId());
-            ServiceConnectionDelegate delegate = ServiceConnectionDelegate.getDelegate(iServiceConnection.asBinder());
+            ServiceConnectionDelegate delegate = ServiceConnectionDelegate.removeDelegate(iServiceConnection.asBinder());
             if (delegate != null) {
                 args[0] = delegate;
             }

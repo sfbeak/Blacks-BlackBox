@@ -8,7 +8,7 @@ import android.os.RemoteException;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 
 import black.android.app.BRIServiceConnectionO;
@@ -16,7 +16,7 @@ import top.niunaijun.blackbox.utils.compat.BuildCompat;
 
 
 public class ServiceConnectionDelegate extends IServiceConnection.Stub {
-    private static final Map<IBinder, ServiceConnectionDelegate> sServiceConnectDelegate = new HashMap<>();
+    private static final Map<IBinder, ServiceConnectionDelegate> sServiceConnectDelegate = new ConcurrentHashMap<>();
     private final IServiceConnection mConn;
     private final ComponentName mComponentName;
 
@@ -27,6 +27,10 @@ public class ServiceConnectionDelegate extends IServiceConnection.Stub {
 
     public static ServiceConnectionDelegate getDelegate(IBinder iBinder) {
         return sServiceConnectDelegate.get(iBinder);
+    }
+
+    public static ServiceConnectionDelegate removeDelegate(IBinder binder) {
+        return sServiceConnectDelegate.remove(binder);
     }
 
     public static IServiceConnection createProxy(IServiceConnection base, Intent intent) {

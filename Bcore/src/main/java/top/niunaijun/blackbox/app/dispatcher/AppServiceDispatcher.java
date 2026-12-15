@@ -6,12 +6,15 @@ import android.content.pm.ServiceInfo;
 import android.content.res.Configuration;
 import android.os.Handler;
 import android.os.IBinder;
+import android.util.Log;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.app.BActivityThread;
+import top.niunaijun.blackbox.entity.AppConfig;
 import top.niunaijun.blackbox.entity.ServiceRecord;
 import top.niunaijun.blackbox.entity.UnbindRecord;
 import top.niunaijun.blackbox.proxy.record.ProxyServiceRecord;
@@ -217,6 +220,14 @@ public class AppServiceDispatcher {
         Intent intent = proxyServiceRecord.mServiceIntent;
         ServiceInfo serviceInfo = proxyServiceRecord.mServiceInfo;
         IBinder token = proxyServiceRecord.mToken;
+        AppConfig process = BActivityThread.getAppConfig();
+        boolean matches = process != null && process.userId == proxyServiceRecord.mUserId
+                && serviceInfo.packageName.equals(process.packageName);
+        if (BuildConfig.LITESPACE && "org.litespace.probe.service".equals(serviceInfo.packageName)) {
+            Log.i("LiteSpaceRoute", "stage=dispatch space=" + (process == null ? -1 : process.userId)
+                    + " result=" + (matches ? "matched" : "rejected"));
+        }
+        if (!matches) return null;
 
         ServiceRecord record = findRecord(intent);
         if (record != null && record.getService() != null) {

@@ -1,6 +1,7 @@
 package top.niunaijun.blackbox.core.env;
 
 import android.content.ComponentName;
+import android.content.Intent;
 import android.os.Build;
 
 import java.util.ArrayList;
@@ -66,6 +67,20 @@ public class AppSystemEnv {
 
     public static boolean isOpenPackage(ComponentName componentName) {
         return componentName != null && isOpenPackage(componentName.getPackageName());
+    }
+
+    public static String servicePackage(Intent intent) {
+        if (intent.getComponent() != null) return intent.getComponent().getPackageName();
+        return intent.getPackage();
+    }
+
+    // Activity/browser exceptions do not grant access to an app's host services.
+    public static boolean isPlatformService(String pkg) {
+        return "android".equals(pkg) || "com.android.webview".equals(pkg)
+                || "com.google.android.webview".equals(pkg) || "com.huawei.webview".equals(pkg)
+                || "com.google.android.webview.dev".equals(pkg) || "com.google.android.webview.beta".equals(pkg)
+                || "com.google.android.webview.canary".equals(pkg)
+                || "com.google.android.inputmethod.latin".equals(pkg) || "com.android.inputmethod.latin".equals(pkg);
     }
 
     public static boolean isBlackPackage(String packageName) {

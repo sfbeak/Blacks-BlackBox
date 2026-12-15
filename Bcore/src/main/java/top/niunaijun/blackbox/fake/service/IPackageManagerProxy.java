@@ -194,8 +194,25 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             if (resolveInfo != null) {
                 return resolveInfo;
             }
+            if (!AppSystemEnv.isPlatformService(AppSystemEnv.servicePackage(intent))) return null;
             MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
             return method.invoke(who, args);
+        }
+    }
+
+    @ProxyMethod("queryIntentServices")
+    public static class QueryIntentServices extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            Intent intent = (Intent) args[0];
+            int flags = MethodParameterUtils.toInt(args[2]);
+            List<ResolveInfo> results = BlackBoxCore.getBPackageManager()
+                    .queryIntentServices(intent, flags, BActivityThread.getUserId());
+            if (results.isEmpty() && AppSystemEnv.isPlatformService(AppSystemEnv.servicePackage(intent))) {
+                MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
+                return method.invoke(who, args);
+            }
+            return BuildCompat.isN() ? ParceledListSliceCompat.create(results) : results;
         }
     }
 
@@ -548,7 +565,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             ServiceInfo serviceInfo = BlackBoxCore.getBPackageManager().getServiceInfo(componentName, flags, BlackBoxCore.getUserId());
             if (serviceInfo != null)
                 return serviceInfo;
-            if (AppSystemEnv.isOpenPackage(componentName)) {
+            if (AppSystemEnv.isPlatformService(componentName.getPackageName())) {
                 MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
                 return method.invoke(who, args);
             }

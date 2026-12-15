@@ -150,6 +150,18 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
         return intent;
     }
 
+    public List<ResolveInfo> queryIntentServices(Intent intent, int flags, int userId) {
+        try {
+            IBPackageManagerService service = getService();
+            if (service != null) {
+                List<ResolveInfo> results = service.queryIntentServices(intent, flags, userId);
+                if (results != null) return results;
+            }
+        } catch (RemoteException ignored) {
+        }
+        return Collections.emptyList();
+    }
+
     public ResolveInfo resolveService(Intent intent, int flags, String resolvedType, int userId) {
         
         if (transactionThrottler.shouldThrottle()) {

@@ -1,9 +1,12 @@
 package top.niunaijun.blackbox.proxy.record;
 
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.IBinder;
 
+import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.proxy.ProxyManifest;
 import top.niunaijun.blackbox.utils.compat.BundleCompat;
 
 
@@ -30,10 +33,23 @@ public class ProxyServiceRecord {
         BundleCompat.putBinder(shadow, "_B_|_token_", token);
     }
 
+    public static boolean matches(Intent stub, ServiceInfo expected, int userId) {
+        if (stub == null || stub.getIntExtra("_B_|_user_id_", -1) != userId) return false;
+        ComponentName component = stub.getComponent();
+        if (component == null || !BlackBoxCore.getHostPkg().equals(component.getPackageName())) return false;
+        ServiceInfo actual = stub.getParcelableExtra("_B_|_service_info_");
+        if (actual == null || !expected.packageName.equals(actual.packageName)
+                || !expected.name.equals(actual.name)) return false;
+        for (int i = 0; i < ProxyManifest.FREE_COUNT; i++) {
+            if (ProxyManifest.getProxyService(i).equals(component.getClassName())) return true;
+        }
+        return false;
+    }
+
     public static ProxyServiceRecord create(Intent intent) {
         Intent target = intent.getParcelableExtra("_B_|_target_");
         ServiceInfo serviceInfo = intent.getParcelableExtra("_B_|_service_info_");
-        int userId = intent.getIntExtra("_B_|_user_id_", 0);
+        int userId = intent.getIntExtra("_B_|_user_id_", -1);
         int startId = intent.getIntExtra("_B_|_start_id_", 0);
         IBinder token = BundleCompat.getBinder(intent, "_B_|_token_");
         return new ProxyServiceRecord(target, serviceInfo, token, userId, startId);
