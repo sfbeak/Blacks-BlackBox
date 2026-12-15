@@ -10,6 +10,8 @@ kotlin = "2.2.20"
 coreKtx = "1.15.0"
 
 [libraries]
+robolectric = { module = "org.robolectric:robolectric", version = "4.14.1" }
+mockito = { module = "org.mockito:mockito-core", version = "5.14.2" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
 espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
