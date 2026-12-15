@@ -87,6 +87,56 @@ public class ServiceIsolationTest {
         return 1;
     }
 
+    // Android 16 ContextImpl uses this entry point for ordinary service bindings too.
+    public int bindServiceInstance(Object caller, IBinder token, Intent intent, String type,
+                                   IServiceConnection connection, long flags, String instance,
+                                   String pkg, int user) {
+        assertNull(instance);
+        assertEquals(HOST, pkg);
+        assertEquals(1L, flags);
+        return bindService(caller, token, intent, type, connection, flags, pkg, user);
+    }
+
+    @Test public void t7InstanceBindingWithAction() throws Throwable {
+        checkInstanceBinding();
+    }
+
+    @Test public void t7InstanceBindingWithComponent() throws Throwable {
+        ComponentName target = component(SERVICE, local.serviceInfo.name);
+        when(request.getComponent()).thenReturn(target);
+        when(request.getPackage()).thenReturn(null);
+        checkInstanceBinding();
+    }
+
+    private void checkInstanceBinding() throws Throwable {
+        IServiceConnection client = mock(IServiceConnection.class);
+        IBinder token = mock(IBinder.class);
+        when(client.asBinder()).thenReturn(token);
+        Method method = getClass().getMethod("bindServiceInstance", Object.class, IBinder.class,
+                Intent.class, String.class, IServiceConnection.class, long.class,
+                String.class, String.class, int.class);
+        Object[] args = {null, null, request, null, client, 1L, null, "client", 0};
+        IActivityManagerProxy.bindServiceInstance entry = new IActivityManagerProxy.bindServiceInstance();
+        assertTrue(entry.isEnable());
+        assertEquals(0, entry.hook(this, method, args.clone()));
+        assertEquals(0, hostBinds);
+        assertEquals(0, proxyBinds);
+        assertNull(ServiceConnectionDelegate.getDelegate(token));
+
+        when(packages.resolveService(request, 0, null, 1)).thenReturn(local);
+        when(activities.bindService(request, token, null, 1)).thenReturn(stub);
+        assertEquals(1, entry.hook(this, method, args));
+        assertEquals(0, hostBinds);
+        assertEquals(1, proxyBinds);
+        assertTrue(args[4] instanceof ServiceConnectionDelegate);
+        Object[] unbind = {client};
+        new IActivityManagerProxy.UnbindService().hook(this,
+                getClass().getMethod("unbindService", IServiceConnection.class), unbind);
+        assertSame(args[4], unbind[0]);
+        verify(activities).unbindService(token, 1);
+        assertNull(ServiceConnectionDelegate.getDelegate(token));
+    }
+
     public ResolveInfo resolveService(Intent intent, String type, long flags, int user) {
         hostResolutions++;
         return new ResolveInfo();
