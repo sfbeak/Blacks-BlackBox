@@ -33,7 +33,7 @@ public class AutomationActivity extends Activity {
 
     // Optional behavior toggles.
     // Defaults are chosen to be safe for "already installed" use-cases.
-    public static final String EXTRA_CLEAR = "clear";   // default: true for apk_path installs, false otherwise
+    public static final String EXTRA_CLEAR = "clear";
     public static final String EXTRA_INSTALL = "install"; // default: true
 
     // Optional fake-location injection (host-side config).
@@ -84,8 +84,7 @@ public class AutomationActivity extends Activity {
         }
 
         final boolean shouldInstall = intent == null || intent.getBooleanExtra(EXTRA_INSTALL, true);
-        final boolean defaultClear = hasApkPath;
-        final boolean shouldClear = intent != null ? intent.getBooleanExtra(EXTRA_CLEAR, defaultClear) : defaultClear;
+        final boolean shouldClear = intent != null && intent.getBooleanExtra(EXTRA_CLEAR, false);
 
         final boolean enableFakeLocation = intent != null && intent.getBooleanExtra(EXTRA_FAKE_LOCATION_ENABLE, false);
         final double fakeLat = getDoubleOrStringExtra(intent, EXTRA_FAKE_LOCATION_LAT, 0d);

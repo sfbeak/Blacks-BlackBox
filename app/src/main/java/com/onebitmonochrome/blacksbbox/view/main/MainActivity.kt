@@ -22,6 +22,7 @@ import androidx.viewpager2.widget.ViewPager2
 import com.afollestad.materialdialogs.MaterialDialog
 import com.afollestad.materialdialogs.input.input
 import top.niunaijun.blackbox.BlackBoxCore
+import top.niunaijun.blackbox.BuildConfig
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.app.AppFreezeManager
 import com.onebitmonochrome.blacksbbox.app.AppManager
@@ -100,11 +101,12 @@ class MainActivity : LoadingActivity() {
             initFreezeFab()
             initToolbarSubTitle()
 
-            
-            checkStoragePermission()
-
-            
-            checkVpnPermission()
+            if (BuildConfig.LITESPACE) {
+                supportActionBar?.title = applicationInfo.loadLabel(packageManager)
+            } else {
+                checkStoragePermission()
+                checkVpnPermission()
+            }
 
             try {
                 BlackBoxCore.get().onAfterMainActivityOnCreate(this)
@@ -441,6 +443,11 @@ class MainActivity : LoadingActivity() {
     }
 
     fun showAddAppOptions(userId: Int) {
+        if (BuildConfig.LITESPACE) {
+            pendingAddAppUserId = userId
+            appPackageResult.launch(arrayOf("*/*"))
+            return
+        }
         AlertDialog.Builder(this)
                 .setTitle(R.string.add_app)
                 .setItems(
@@ -459,7 +466,7 @@ class MainActivity : LoadingActivity() {
                         }
                         1 -> {
                             pendingAddAppUserId = userId
-                            appPackageResult.launch("*/*")
+                            appPackageResult.launch(arrayOf("*/*"))
                         }
                         2 -> {
                             // ViewPager2 may restore a Fragment instance that differs from the
@@ -810,7 +817,7 @@ class MainActivity : LoadingActivity() {
             }
 
     private val appPackageResult =
-            registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 val targetUserId = consumePendingAddAppUserId()
                 if (uri != null) {
                     if (targetUserId != null) {
@@ -840,6 +847,7 @@ class MainActivity : LoadingActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
         try {
+            if (BuildConfig.LITESPACE) return false
             menuInflater.inflate(R.menu.menu_main, menu)
             return true
         } catch (e: Exception) {

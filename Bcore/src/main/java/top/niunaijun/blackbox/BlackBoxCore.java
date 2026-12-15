@@ -840,7 +840,7 @@ public class BlackBoxCore extends ClientConfiguration {
         mProcessName = processName;
         if (processName.equals(BlackBoxCore.getHostPkg())) {
             mProcessType = ProcessType.Main;
-            startLogcat();
+            if (!BuildConfig.LITESPACE) startLogcat();
         } else if (processName.endsWith(getContext().getString(R.string.black_box_service_name))) {
             mProcessType = ProcessType.Server;
         } else {
@@ -2126,6 +2126,7 @@ public class BlackBoxCore extends ClientConfiguration {
     }
 
     public void sendLogs(String caption, boolean async, LogSendListener listener) {
+        if (BuildConfig.LITESPACE) return;
         String chatId = mClientConfiguration != null ? mClientConfiguration.getLogSenderChatId() : null;
         if (chatId == null || chatId.isEmpty()) return;
 

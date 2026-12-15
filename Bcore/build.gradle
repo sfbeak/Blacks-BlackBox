@@ -10,9 +10,11 @@ android {
     aidlPackagedList "android/accounts/IAccountManagerResponse.aidl"
     buildFeatures {
         aidl true
+        buildConfig true
     }
     defaultConfig {
         minSdkVersion rootProject.ext.minSdk
+        buildConfigField 'boolean', 'LITESPACE', providers.gradleProperty('blackboxDevtest').getOrElse('false').toBoolean().toString()
 
         consumerProguardFiles "consumer-rules.pro"
         ndk {

@@ -71,6 +71,9 @@ android {
         viewBinding true
     }
     sourceSets {
+        if (blackboxDevtest) {
+            debug.manifest.srcFile 'src/devtest/AndroidManifest.xml'
+        }
         main {
             assets.srcDir(layout.buildDirectory.dir("generated/blackboxGalleryAssets"))
         }

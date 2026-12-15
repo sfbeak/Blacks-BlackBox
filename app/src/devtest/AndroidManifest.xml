@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The smoke build imports documents via a temporary URI grant. -->
+    <uses-permission tools:node="removeAll" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
+    <permission android:name="${applicationId}.INTERNAL" android:protectionLevel="signature" />
+    <application
+        android:label="LiteSpace · Test"
+        android:allowBackup="false"
+        android:permission="${applicationId}.INTERNAL"
+        tools:replace="android:label,android:allowBackup">
+        <activity android:name=".view.main.WelcomeActivity" android:permission="" />
+        <activity android:name=".view.main.MainActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".view.shealth.SaSdkRedirectActivity" tools:node="remove" />
+        <activity android:name=".view.install.ApkInstallImportActivity" tools:node="remove" />
+        <activity android:name=".view.gallery.BlackBoxGalleryImportActivity" tools:node="remove" />
+        <service android:name=".network.adblock.AdBlockDnsVpnService" tools:node="remove" />
+        <service android:name="top.niunaijun.blackbox.proxy.ProxyVpnService" tools:node="remove" />
+    </application>
+</manifest>
