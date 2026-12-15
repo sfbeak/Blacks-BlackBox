@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission android:name="org.litespace.probe.service.ECHO" android:protectionLevel="signature" />
     <application android:label="B · 空间服务" android:allowBackup="false"
+        android:icon="@android:drawable/ic_menu_manage"
         android:theme="@android:style/Theme.Material.Light">
         <activity android:name=".MarkerActivity" android:exported="true">
             <intent-filter>
@@ -7,7 +9,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <service android:name=".EchoService" android:exported="true">
+        <service android:name=".EchoService" android:exported="true"
+            android:permission="org.litespace.probe.service.ECHO">
             <intent-filter>
                 <action android:name="org.litespace.probe.ECHO" />
             </intent-filter>

@@ -1,8 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="org.litespace.probe.service.ECHO" />
     <queries>
         <package android:name="org.litespace.probe.service" />
     </queries>
     <application android:label="A · 绑定验证" android:allowBackup="false"
+        android:icon="@android:drawable/ic_menu_send"
         android:theme="@android:style/Theme.Material.Light">
         <activity android:name=".ProbeActivity" android:exported="true">
             <intent-filter>
