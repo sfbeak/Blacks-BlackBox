@@ -18,7 +18,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.afollestad.materialdialogs.MaterialDialog
 import com.afollestad.materialdialogs.input.input
 import top.niunaijun.blackbox.BlackBoxCore
@@ -847,7 +851,21 @@ class MainActivity : LoadingActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
         try {
-            if (BuildConfig.LITESPACE) return false
+            if (BuildConfig.LITESPACE) {
+                menu?.add("检查本空间的商店")?.setOnMenuItemClickListener {
+                    val userId = currentUser
+                    lifecycleScope.launch {
+                        val report = withContext(Dispatchers.IO) { inspectStore(userId) }
+                        AlertDialog.Builder(this@MainActivity)
+                                .setTitle("Google 组件 · User $userId")
+                                .setMessage(report)
+                                .setPositiveButton(android.R.string.ok, null)
+                                .show()
+                    }
+                    true
+                }
+                return true
+            }
             menuInflater.inflate(R.menu.menu_main, menu)
             return true
         } catch (e: Exception) {
