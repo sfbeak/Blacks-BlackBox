@@ -70,7 +70,6 @@ class SettingFragment : PreferenceFragmentCompat() {
         initDarkMode()
         initAdBlockDns()
 
-        initHostSigningFallback()
         initInstantFreezeButton()
 
         if (Build.VERSION.SDK_INT >= 34) {
@@ -181,55 +180,6 @@ class SettingFragment : PreferenceFragmentCompat() {
             AdBlockPreferences.setEnabled(context, true)
             AdBlockPreferences.start(context)
             true
-        }
-    }
-
-    private fun initHostSigningFallback() {
-        val pref = findPreference<SwitchPreferenceCompat>("host_signing_fallback") ?: return
-
-        // Ensure UI reflects persisted value.
-        try {
-            val sp = PreferenceManager.getDefaultSharedPreferences(requireContext())
-            pref.isChecked = sp.getBoolean(pref.key, false)
-        } catch (_: Exception) {
-        }
-
-        var programmaticChange = false
-        pref.setOnPreferenceChangeListener { _, newValue ->
-            if (programmaticChange) {
-                return@setOnPreferenceChangeListener true
-            }
-
-            val enable = (newValue == true)
-            if (!enable) {
-                toast(R.string.restart_module)
-                return@setOnPreferenceChangeListener true
-            }
-
-            AlertDialog.Builder(requireContext())
-                .setTitle(R.string.host_signing_fallback_dialog_title)
-                .setMessage(R.string.host_signing_fallback_dialog_message)
-                .setPositiveButton(R.string.enable) { _, _ ->
-                    programmaticChange = true
-                    try {
-                        pref.isChecked = true
-                    } finally {
-                        programmaticChange = false
-                    }
-                    toast(R.string.restart_module)
-                }
-                .setNegativeButton(R.string.cancel) { _, _ ->
-                    programmaticChange = true
-                    try {
-                        pref.isChecked = false
-                    } finally {
-                        programmaticChange = false
-                    }
-                }
-                .show()
-
-            // Cancel immediate enabling; we'll apply it if the user confirms.
-            false
         }
     }
 

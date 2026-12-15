@@ -45,12 +45,6 @@
                 app:defaultValue="false" />
 
         <SwitchPreferenceCompat
-                app:key="host_signing_fallback"
-                app:title="@string/host_signing_fallback_title"
-                app:summary="@string/host_signing_fallback_summary"
-                app:defaultValue="false" />
-
-        <SwitchPreferenceCompat
                 app:key="freeze_app_instantly"
                 app:title="@string/freeze_app_instantly_title"
                 app:summary="@string/freeze_app_instantly_summary"
