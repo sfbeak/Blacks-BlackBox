@@ -5,6 +5,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.os.IBinder;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 
@@ -19,6 +20,10 @@ import java.io.File;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 
+import black.android.app.BRActivityThread;
+import black.android.app.BRContextImpl;
+import black.android.app.ContextImplContext;
+import black.android.content.pm.BRPackageManager;
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.app.BActivityThread;
@@ -162,6 +167,49 @@ public class ServiceIsolationTest {
         when(context.getCacheDir()).thenReturn(cache.getRoot());
         core.when(BlackBoxCore::getContext).thenReturn(context);
         return new File(cache.getRoot(), "litespace-routes.txt");
+    }
+
+    @Test public void guestInjectionDisablesProcessLocalPackageInfoCache() {
+        org.junit.Assume.assumeTrue(BuildConfig.LITESPACE);
+        try (var activity = mockStatic(BRActivityThread.class, RETURNS_DEEP_STUBS);
+             var context = mockStatic(BRContextImpl.class);
+             var pm = mockStatic(BRPackageManager.class, RETURNS_DEEP_STUBS)) {
+            context.when(() -> BRContextImpl.get(any())).thenReturn(mock(ContextImplContext.class));
+            IPackageManagerProxy proxy = mock(IPackageManagerProxy.class);
+            doCallRealMethod().when(proxy).inject(any(), any());
+            proxy.inject(null, new Object());
+            verify(BRPackageManager.get()).disablePackageInfoCache();
+        }
+    }
+
+    @Test public void clientSeesPackageBeforeAndAfterInstallAndRemoval() throws Throwable {
+        File file = routeFile();
+        assertTrue(file.createNewFile());
+        PackageInfo installed = new PackageInfo();
+        installed.packageName = SERVICE;
+        when(packages.getPackageInfo(SERVICE, 0, 1)).thenReturn(null, installed, null);
+        IPackageManagerProxy.GetPackageInfo query = new IPackageManagerProxy.GetPackageInfo();
+        Object[] args = {SERVICE, 0L, 0};
+        assertNull(query.hook(this, null, args));
+        assertSame(installed, query.hook(this, null, args));
+        assertNull(query.hook(this, null, args));
+        assertEquals(java.util.List.of(
+                "stage=package space=1 result=missing",
+                "stage=package space=1 result=local",
+                "stage=package space=1 result=missing"
+        ), Files.readAllLines(file.toPath()));
+    }
+
+    @Test public void unrelatedLookupsDoNotCountAsClientEchoResolutions() throws Throwable {
+        File file = routeFile();
+        assertTrue(file.createNewFile());
+        when(request.getAction()).thenReturn("another.action");
+        missingServiceCannotResolveOnHost();
+        when(request.getAction()).thenReturn("org.litespace.probe.ECHO");
+        thread.when(BActivityThread::getAppPackageName).thenReturn(SERVICE);
+        missingServiceCannotResolveOnHost();
+        new IPackageManagerProxy.GetPackageInfo().hook(this, null, new Object[]{SERVICE, 0L, 0});
+        assertEquals(0, file.length());
     }
 
     @Test public void missingProbeRecordsBothRoutesWithoutLogcat() throws Throwable {

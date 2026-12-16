@@ -24,6 +24,7 @@ import black.android.app.BRContextImpl;
 import black.android.app.ContextImpl;
 import black.android.content.pm.BRPackageManager;
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.core.GmsCore;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.core.env.AppSystemEnv;
@@ -127,6 +128,10 @@ public class IPackageManagerProxy extends BinderInvocationStub {
     protected void inject(Object baseInvocation, Object proxyInvocation) {
         BRActivityThread.get()._set_sPackageManager(proxyInvocation);
         replaceSystemService("package");
+        // Android 16 also caches misses. Virtual installs/removals do not change the OS cache key.
+        if (BuildConfig.LITESPACE && BlackBoxCore.get().isBlackProcess()) {
+            BRPackageManager.get().disablePackageInfoCache();
+        }
         Object systemContext = BRActivityThread.get(BlackBoxCore.mainThread()).getSystemContext();
         BRContextImpl.get(systemContext).getPackageManager();
         PackageManager packageManager = BRContextImpl.get(systemContext).mPackageManager();
@@ -193,7 +198,9 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             int flags = MethodParameterUtils.toInt(args[2]);
             int userId = BlackBoxCore.getUserId();
             ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, flags, resolvedType, userId);
-            if (ProbeRoutes.tracks(AppSystemEnv.servicePackage(intent))) {
+            if (ProbeRoutes.isClientQuery(AppSystemEnv.servicePackage(intent))
+                    && (intent.getComponent() == null ? "org.litespace.probe.ECHO".equals(intent.getAction())
+                    : "org.litespace.probe.service.EchoService".equals(intent.getComponent().getClassName()))) {
                 ProbeRoutes.record("stage=resolve space=" + userId
                         + " mode=" + (intent.getComponent() == null ? "action" : "explicit")
                         + " result=" + (resolveInfo == null ? "missing" : "local"));
@@ -375,7 +382,12 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 return null;
             }
 
-            PackageInfo packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(packageName, flags, BlackBoxCore.getUserId());
+            int userId = BlackBoxCore.getUserId();
+            PackageInfo packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(packageName, flags, userId);
+            if (ProbeRoutes.isClientQuery(packageName)) {
+                ProbeRoutes.record("stage=package space=" + userId
+                        + " result=" + (packageInfo == null ? "missing" : "local"));
+            }
             if (packageInfo != null) {
                 
                 if (packageInfo.requestedPermissions != null && packageInfo.requestedPermissionsFlags != null) {

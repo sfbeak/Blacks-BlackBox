@@ -9,4 +9,7 @@ import top.niunaijun.blackreflection.annotation.BStaticMethod;
 public interface PackageManager {
     @BStaticMethod
     void disableApplicationInfoCache();
+
+    @BStaticMethod
+    void disablePackageInfoCache();
 }

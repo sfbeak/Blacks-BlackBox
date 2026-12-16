@@ -112,6 +112,17 @@ public class ProbeTest {
         assertEquals(2, client.unbinds);
     }
 
+    @Test public void validReplyWithMissingPackageStopsAfterOneAttempt() {
+        String marker = installB();
+        shadowOf(client.getPackageManager()).removePackage(B);
+        String result = run(marker, 4);
+        assertTrue(result, result.contains("无包 · 已解析 · 响应正确但查询不一致"));
+        assertEquals(1, state.getInt("received", 0));
+        assertEquals(1, client.actions);
+        assertEquals(0, client.explicit);
+        assertEquals(1, client.unbinds);
+    }
+
     @Test public void wrongMarkerStopsImmediately() {
         String actual = installB();
         String wrong = (actual.startsWith("0") ? "1" : "0") + actual.substring(1);

@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.BuildConfig;
+import top.niunaijun.blackbox.app.BActivityThread;
 
 /** Only the offline test service has a route trace. Never include intent content. */
 public final class ProbeRoutes {
@@ -19,6 +20,10 @@ public final class ProbeRoutes {
 
     public static boolean tracks(String target) {
         return BuildConfig.LITESPACE && BuildConfig.DEBUG && "org.litespace.probe.service".equals(target);
+    }
+
+    public static boolean isClientQuery(String target) {
+        return tracks(target) && "org.litespace.probe.client".equals(BActivityThread.getAppPackageName());
     }
 
     public static void record(String entry) {
