@@ -44,7 +44,7 @@ def shell(*args):
 
 
 def observed(message):
-    return input(message + "\n符合预期请输入 y 再回车，其他输入停止 > ").strip().lower() == "y"
+    return input(message + "\n手机上完成这一步后，在电脑输入 y 再按回车。遇到问题输入 n 停止 > ").strip().lower() == "y"
 
 
 def confirm(message):
@@ -163,46 +163,77 @@ def check_routes(log, space, present):
 
 
 def run(user, start, report):
-    def probe(space, present, action):
+    def add(space, which):
+        name, icon = (PROBES[0], "A · 绑定验证") if which == "A" else (PROBES[1], "B · 空间服务")
+        confirm(f"手机打开 LiteSpace · Test，切到 User {space}。\n"
+                f"点「添加应用」→「下载」→「LiteSpace-P1」→ 只选 {name}。\n"
+                f"看到 User {space} 里有「{icon}」图标就可以了。已有图标就不用再添加。")
+
+    def probe(space, present):
         report.append(f"{step} User{space} 待确认")
         with route_round(user) as lines:
-            print(f"\n{step} · User {space}　{action}")
+            print(f"\n回到 LiteSpace，确认顶部是 User {space}，点开「A · 绑定验证」。")
             if present:
-                ok = observed("在 A 输入本空间 B 的标记，核验同空间响应。应显示 10 次均正确，核对本空间 B 计数增加 10。")
+                ok = observed(f"输入 User {space} 的 B 显示的 12 位标记。\n"
+                              "点一次「核验同空间响应 · 各 5 次」，等到显示「10 次响应均正确。」")
             else:
-                ok = observed("在 A 点一次检查 B 缺失。应显示两次均不可用，界面可继续操作。若另一空间有 B，核对其计数未变。")
+                ok = observed("不用填任何内容。点一次「检查 B 缺失 · 各 1 次」。\n"
+                              "等到显示「两次均不可用，请核对路由。」这就是本步想看到的结果。")
         summary = check_routes("\n".join(lines), space, present)
         if not ok:
-            raise Stop("界面或计数未确认，不能通过。路由记录为 " + summary)
+            raise Stop("手机结果未确认，不能通过。路由记录为 " + summary)
         report[-1] = step + " " + summary
-        print(report[-1])
+        if present:
+            confirm(f"手机返回 LiteSpace，打开 User {space} 的 B。\n"
+                    "看「累计收到」的数字，应该比刚才多 10。例如之前是 0，现在就是 10。")
+        elif step != "T1":
+            other = 1 - space
+            confirm(f"手机返回 LiteSpace，切到 User {other}，打开 B。\n"
+                    "看「累计收到」的数字，应该和刚才一样。")
+        print(f"{step} · User {space} 已核对。")
 
     for step in STEPS[STEPS.index(start):]:
         print("\n开始 " + step)
         if step == "P0":
             for attempt in range(1, 4):
                 timing = cold_start(user)
-                confirm(f"第 {attempt}/3 次启动。确认出现 User 0，点添加应用能打开文件选择器，取消返回。拒绝无关授权。")
+                confirm(f"第 {attempt}/3 次。手机上看到 User 0 后，点「添加应用」。\n"
+                        "看到文件列表就点返回，这一步不用选文件。无需授权访问所有文件。")
                 report.append(f"P0 {attempt}/3 启动及选择器已确认 {timing}")
         elif step == "T1":
-            probe(0, False, "打开 LiteSpace · Test，确认 User 0 只有 A。已导入 A 就直接打开，否则从下载/LiteSpace-P1 导入 A。不要导入 B。")
+            print("现在只添加 A。先别添加 B。下载目录里有两个文件很正常。")
+            add(0, "A")
+            probe(0, False)
         elif step == "T2":
-            probe(0, True, "导入并打开 B。私下记下标记和请求数，返回容器长按 B 选停止运行。")
+            print("现在才添加 B。保留刚才的 A。")
+            add(0, "B")
+            confirm("点开「B · 空间服务」，自己记下 12 位标记和「累计收到」的数字。\n"
+                    "返回 LiteSpace，长按 B →「停止运行」→「确定」。不要卸载 B。")
+            probe(0, True)
         elif step == "T3":
-            probe(1, False, "记下 User 0 的 B 计数。切换至 User 1，仅导入 A。")
+            print("记住 User 0 中 B 的累计次数，返回 LiteSpace，向左滑到 User 1。这里先只添加 A。")
+            add(1, "A")
+            probe(1, False)
         elif step == "T4":
-            confirm("在 User 1 导入并打开 B。确认两个空间的标记不同。")
+            print("回到 User 1，这次给 User 1 添加 B。")
+            add(1, "B")
+            confirm("打开 User 1 的 B，记下标记和累计次数。两个空间的标记应该不同。")
             for space in (0, 1):
-                probe(space, True, "确认当前空间和两边 B 的计数，另一空间计数须保持不变。")
+                confirm(f"回到 LiteSpace，切到 User {space}，打开 B，记下当前标记和次数。")
+                probe(space, True)
+                confirm(f"切到 User {1 - space}，打开 B，确认这个空间的累计次数没变。")
         else:
             if step == "T5":
-                confirm("等 A 解绑。确认只有测试数据后，仅在 LiteSpace 的 User 0 长按 B 卸载。确认 User 1 仍有 B。")
+                confirm("确认 B 只有测试数据后，回到 LiteSpace 的 User 0。\n"
+                        "仅在 User 0 长按 B →「卸载应用」→「确定」。看到 User 0 只剩 A。\n"
+                        "切到 User 1，打开 B，记住标记和累计次数。保留 User 1 的 B。")
             else:
                 cold_start(user)
-                confirm("重开后确认 User 1 的 B 标记保留。")
-            probe(0, False, "先记下 User 1 的 B 计数，再切到 User 0。")
-            probe(1, True, "切到 User 1，继续使用原标记。")
-    print("请在右上角检查本空间的商店，另行记录安装、来源、启动与解析。无可信来源请停在此处。")
+                confirm("手机上已重新打开 LiteSpace。切到 User 1，打开 B。\n"
+                        "确认标记和刚才相同，记住累计次数。无需再卸载任何应用。")
+            probe(0, False)
+            probe(1, True)
+    print("这一轮结束。请把下面的摘要发回来。先不用装商店或游戏。")
 
 
 def main():
@@ -211,7 +242,7 @@ def main():
         start = sys.argv[1] if len(sys.argv) == 2 else "P0"
         if len(sys.argv) > 2 or start not in STEPS:
             raise Stop("可选参数为起始步骤 P0 或 T1 至 T6")
-        print("仅对接入 USB 的目标机操作。只安装 LiteSpace，探针只复制到下载目录。Ctrl+C 可停止。")
+        print("正在准备手机。工具会装好 LiteSpace，把 A 和 B 两个文件放进下载目录。\n手机上不用自己安装 APK。接下来请按提示一次做一步。")
         user, build = verify_device()
         with zipfile.ZipFile(sys.argv[0]) as bundle, tempfile.TemporaryDirectory() as tmp:
             manifest = json.loads(bundle.read("verification.json"))
@@ -220,6 +251,7 @@ def main():
             for name in (APK, *PROBES):
                 (Path(tmp) / name).write_bytes(bundle.read(name))
             stage(user, Path(tmp), manifest)
+        print("准备好了。手机上的操作都在 LiteSpace 里面做。")
         report.append("测试包和下载目录中的探针均已核对")
         run(user, start, report)
         return 0

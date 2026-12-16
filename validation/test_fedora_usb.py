@@ -108,7 +108,7 @@ class UsbTest(unittest.TestCase):
             with usb.route_round("0"):
                 pass
 
-    @patch("fedora_usb.observed", return_value=False)
+    @patch("fedora_usb.observed", side_effect=[True, False])
     @patch("fedora_usb.shell")
     def test_correct_routes_cannot_override_failed_ui(self, shell, observed):
         records = "begin\n" + "\n".join(
@@ -118,3 +118,12 @@ class UsbTest(unittest.TestCase):
         with self.assertRaisesRegex(usb.Stop, "不能通过.*none×2"):
             usb.run("0", "T1", [])
         self.assertEqual(("run-as", usb.HOST, "sh", "-c"), shell.call_args_list[0].args[:4])
+
+    @patch("fedora_usb.observed", return_value=False)
+    @patch("fedora_usb.shell")
+    def test_adding_a_has_its_own_prompt_before_recording(self, shell, observed):
+        with self.assertRaises(usb.Stop):
+            usb.run("0", "T1", [])
+        self.assertIn(usb.PROBES[0], observed.call_args.args[0])
+        self.assertNotIn(usb.PROBES[1], observed.call_args.args[0])
+        shell.assert_not_called()
