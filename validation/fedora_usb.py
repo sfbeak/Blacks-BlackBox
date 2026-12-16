@@ -14,6 +14,7 @@ HOST = "com.onebitmonochrome.blacksbbox.devtest"
 ENTRY = HOST + "/com.onebitmonochrome.blacksbbox.view.main.WelcomeActivity"
 APK = "LiteSpace-arm64-debug.apk"
 PREVIOUS = "3854aea45d4a36a6bef70d516822983ac7bad684ef605a338b59ab670e3bd934"
+V2 = "27ce9ea6df10a46ee9eeb3e4c4fe745a3dd29250668abbaf5664ecc12e14c4ba"
 PROBES = ("A-probe-client.apk", "B-probe-service.apk")
 STEPS = ("P0", "T1", "T2", "T3", "T4", "T5", "T6")
 
@@ -85,10 +86,10 @@ def stage(user, folder, manifest):
     installed = "package:" + HOST in packages.splitlines()
     digest = installed_digest() if installed else None
     if digest != apks[APK]["sha256"]:
-        if installed and digest != PREVIOUS:
+        if installed and digest not in (PREVIOUS, V2):
             raise Stop("手机上的同名包与本次交付不同，未覆盖、未卸载")
         if installed:
-            print("已核对首轮测试包，将保留空间数据更新 LiteSpace。")
+            print("已核对旧版，将保留空间数据更新 LiteSpace。不要卸载 A、B 或 LiteSpace。")
         status = adb("install", "--user", user, "-r" if installed else "-R", "-t", str(folder / APK))
         if "Success" not in status:
             raise Stop("安装未成功")
@@ -138,28 +139,46 @@ def route_round(user):
 def check_routes(log, space, present):
     times = []
     modes = []
-    resolved = 0
+    packages = 0
+    resolved = []
     dispatched = 0
-    target = "proxy result=submitted" if present else "none result=unavailable"
+    first_error = None
+    target, status = ("proxy", "submitted") if present else ("none", "unavailable")
     result = "local" if present else "missing"
     for line in log.splitlines():
-        match = re.fullmatch(rf"stage=bind space={space} mode=(action|explicit) target={target} ms=(\d+)", line)
-        if match:
-            modes.append(match[1])
-            times.append(int(match[2]))
-        elif re.fullmatch(rf"stage=resolve space={space} mode=(action|explicit) result={result}", line):
-            resolved += 1
-        elif present and line == f"stage=dispatch space={space} result=matched":
-            dispatched += 1
+        match = re.fullmatch(
+            r"stage=(package|resolve|bind|dispatch) space=(-?\d+) (?:mode=(action|explicit) )?"
+            r"(?:target=(none|proxy|platform) )?result=(local|missing|submitted|unavailable|matched|"
+            r"rejected|forwarded|denied|invalid_proxy|routing_error)(?: ms=(\d+))?", line)
+        if not match:
+            first_error = first_error or "记录格式未知"
+            continue
+        stage, user, mode, route, outcome, ms = match.groups()
+        if stage == "package":
+            packages += 1
+            valid = not mode and not route and ms is None and outcome == result
+        elif stage == "resolve":
+            resolved.append(mode)
+            valid = mode and not route and ms is None and outcome == result
+        elif stage == "bind":
+            modes.append(mode)
+            valid = mode and route == target and outcome == status and ms is not None
+            if valid:
+                times.append(int(ms))
         else:
-            failure = re.fullmatch(r"stage=(resolve|bind|dispatch) space=(-?\d+) (?:mode=(action|explicit) )?(?:target=([a-z]+) )?result=([a-z_]+)(?: ms=\d+)?", line)
-            raise Stop("异常路由 " + (" ".join(failure.groups("-")) if failure else "记录格式未知"))
+            dispatched += 1
+            valid = present and not mode and not route and ms is None and outcome == "matched"
+        if (user != str(space) or not valid) and not first_error:
+            first_error = " ".join(match.groups("-")[:5])
     repeat = 5 if present else 1
-    counts = (f"解析 {resolved}，绑定 {len(times)}（动作 {modes.count('action')}，"
+    expected = ["action"] * repeat + ["explicit"] * repeat
+    counts = (f"包查询 {packages}，解析 {len(resolved)}，绑定 {len(modes)}（动作 {modes.count('action')}，"
               f"显式 {modes.count('explicit')}），分发 {dispatched}")
-    if modes != ["action"] * repeat + ["explicit"] * repeat or (present and not dispatched):
+    if first_error:
+        raise Stop("异常路由 " + first_error + "。本轮共记录 " + counts)
+    if packages < len(expected) or resolved != expected or modes != expected or (present and not dispatched):
         raise Stop("私有记录可读，路由证据不足或重复。" + counts)
-    return f"User{space} {target.split()[0]}×{len(times)} {counts}，最慢绑定 {max(times)}ms"
+    return f"User{space} {target}×{len(times)} {counts}，最慢绑定 {max(times)}ms"
 
 
 def run(user, start, report):
@@ -169,13 +188,28 @@ def run(user, start, report):
                 f"点「添加应用」→「下载」→「LiteSpace-P1」→ 只选 {name}。\n"
                 f"看到 User {space} 里有「{icon}」图标就可以了。已有图标就不用再添加。")
 
+    def open_b(space):
+        with route_round(user) as lines:
+            ok = observed(f"在 User {space} 点一次「B · 空间服务」。记下 12 位标记和「累计收到」的数字。\n"
+                          "看到这两项才输入 y。若提示「启动失败」，请直接输入 n，不要连续点。")
+        if lines != [f"stage=launch space={space} result=ready"]:
+            if lines == [f"stage=launch space={space} result=no_entry"]:
+                raise Stop("没找到 B 的启动入口。请保留 B，把摘要发回来。")
+            if lines == [f"stage=launch space={space} result=pm_unavailable"]:
+                raise Stop("查询 B 的启动入口时，空间包管理服务暂不可用。")
+            raise Stop("B 的启动入口记录缺失、重复或空间不符。请保留现场。")
+        if not ok:
+            raise Stop("已找到 B 的启动入口，但未确认打开成功。")
+        report.append(f"{step} User{space} B 启动入口已找到，已确认看到标记和次数")
+
     def probe(space, present):
         report.append(f"{step} User{space} 待确认")
         with route_round(user) as lines:
             print(f"\n回到 LiteSpace，确认顶部是 User {space}，点开「A · 绑定验证」。")
             if present:
                 ok = observed(f"输入 User {space} 的 B 显示的 12 位标记。\n"
-                              "点一次「核验同空间响应 · 各 5 次」，等到显示「10 次响应均正确。」")
+                              "点一次「核验同空间响应 · 各 5 次」。看到「10 次响应均正确。」才输入 y。\n"
+                              "如果停在第 1 行或显示其他错误，输入 n。请保留那一行，不要再点。")
             else:
                 ok = observed("不用填任何内容。点一次「检查 B 缺失 · 各 1 次」。\n"
                               "等到显示「两次均不可用，请核对路由。」这就是本步想看到的结果。")
@@ -185,11 +219,13 @@ def run(user, start, report):
         report[-1] = step + " " + summary
         if present:
             confirm(f"手机返回 LiteSpace，打开 User {space} 的 B。\n"
-                    "看「累计收到」的数字，应该比刚才多 10。例如之前是 0，现在就是 10。")
+                    "看「累计收到」的数字，应该比刚才多 10。例如之前是 1，现在就是 11。")
+            report[-1] += "，已确认累计增加 10"
         elif step != "T1":
             other = 1 - space
             confirm(f"手机返回 LiteSpace，切到 User {other}，打开 B。\n"
                     "看「累计收到」的数字，应该和刚才一样。")
+            report[-1] += f"，已确认 User{other} 的 B 次数不变"
         print(f"{step} · User {space} 已核对。")
 
     for step in STEPS[STEPS.index(start):]:
@@ -201,14 +237,18 @@ def run(user, start, report):
                         "看到文件列表就点返回，这一步不用选文件。无需授权访问所有文件。")
                 report.append(f"P0 {attempt}/3 启动及选择器已确认 {timing}")
         elif step == "T1":
-            print("现在只添加 A。先别添加 B。下载目录里有两个文件很正常。")
+            print("现在只添加 A。下载目录里有两个文件很正常。若 User 0 里已有 B 图标，请输入 n 停止。")
             add(0, "A")
             probe(0, False)
         elif step == "T2":
-            print("现在才添加 B。保留刚才的 A。")
-            add(0, "B")
-            confirm("点开「B · 空间服务」，自己记下 12 位标记和「累计收到」的数字。\n"
-                    "返回 LiteSpace，长按 B →「停止运行」→「确定」。不要卸载 B。")
+            if start == "T2":
+                confirm("打开 LiteSpace · Test，切到 User 0。看到 A 和 B 两个图标就输入 y。\n"
+                        "先不要点开它们，也不用重新添加。")
+            else:
+                print("现在才添加 B。保留刚才的 A。")
+                add(0, "B")
+            open_b(0)
+            confirm("按返回键回到 LiteSpace，长按 B →「停止运行」→「确定」。不要卸载 B。")
             probe(0, True)
         elif step == "T3":
             print("记住 User 0 中 B 的累计次数，返回 LiteSpace，向左滑到 User 1。这里先只添加 A。")
@@ -217,11 +257,13 @@ def run(user, start, report):
         elif step == "T4":
             print("回到 User 1，这次给 User 1 添加 B。")
             add(1, "B")
-            confirm("打开 User 1 的 B，记下标记和累计次数。两个空间的标记应该不同。")
+            open_b(1)
+            confirm("比较两个 B 的标记。两个空间的标记应该不同。")
             for space in (0, 1):
                 confirm(f"回到 LiteSpace，切到 User {space}，打开 B，记下当前标记和次数。")
                 probe(space, True)
                 confirm(f"切到 User {1 - space}，打开 B，确认这个空间的累计次数没变。")
+                report[-1] += f"，已确认 User{1 - space} 的 B 次数不变"
         else:
             if step == "T5":
                 confirm("确认 B 只有测试数据后，回到 LiteSpace 的 User 0。\n"
@@ -242,7 +284,7 @@ def main():
         start = sys.argv[1] if len(sys.argv) == 2 else "P0"
         if len(sys.argv) > 2 or start not in STEPS:
             raise Stop("可选参数为起始步骤 P0 或 T1 至 T6")
-        print("正在准备手机。工具会装好 LiteSpace，把 A 和 B 两个文件放进下载目录。\n手机上不用自己安装 APK。接下来请按提示一次做一步。")
+        print("正在核对手机和 LiteSpace。手机上不用自己安装 APK。请按提示一次做一步。")
         user, build = verify_device()
         with zipfile.ZipFile(sys.argv[0]) as bundle, tempfile.TemporaryDirectory() as tmp:
             manifest = json.loads(bundle.read("verification.json"))
@@ -259,6 +301,7 @@ def main():
         if isinstance(error, FileNotFoundError) and error.filename == "adb":
             error = Stop("未找到 adb，请在 Fedora 的 adb 可用终端中运行")
         report.append("已停止　" + (str(error) if isinstance(error, Stop) else type(error).__name__))
+        print("请把下面的摘要和手机上第一条报错发回来。不用发标记。")
         return 1
     finally:
         print("\n--- LiteSpace 本机核验摘要 ---", *report, sep="\n")
