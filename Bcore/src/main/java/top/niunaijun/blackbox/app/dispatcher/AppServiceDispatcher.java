@@ -6,18 +6,17 @@ import android.content.pm.ServiceInfo;
 import android.content.res.Configuration;
 import android.os.Handler;
 import android.os.IBinder;
-import android.util.Log;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import top.niunaijun.blackbox.BlackBoxCore;
-import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.entity.AppConfig;
 import top.niunaijun.blackbox.entity.ServiceRecord;
 import top.niunaijun.blackbox.entity.UnbindRecord;
 import top.niunaijun.blackbox.proxy.record.ProxyServiceRecord;
+import top.niunaijun.blackbox.utils.ProbeRoutes;
 
 import static android.app.Service.START_NOT_STICKY;
 
@@ -46,7 +45,7 @@ public class AppServiceDispatcher {
 
 
 
-        Service service = getOrCreateService(serviceRecord);
+        Service service = getOrCreateService(serviceRecord, true);
         if (service == null)
             return null;
         intent.setExtrasClassLoader(service.getClassLoader());
@@ -78,7 +77,7 @@ public class AppServiceDispatcher {
         }
 
 
-        Service service = getOrCreateService(stubRecord);
+        Service service = getOrCreateService(stubRecord, false);
         if (service == null)
             return START_NOT_STICKY;
         stubRecord.mServiceIntent.setExtrasClassLoader(service.getClassLoader());
@@ -159,7 +158,7 @@ public class AppServiceDispatcher {
             if (unbindRecord == null)
                 return false;
 
-            Service service = getOrCreateService(stubRecord);
+            Service service = getOrCreateService(stubRecord, false);
             if (service == null)
                 return false;
 
@@ -216,15 +215,15 @@ public class AppServiceDispatcher {
         return mService.get(new Intent.FilterComparison(intent));
     }
 
-    private Service getOrCreateService(ProxyServiceRecord proxyServiceRecord) {
+    private Service getOrCreateService(ProxyServiceRecord proxyServiceRecord, boolean binding) {
         Intent intent = proxyServiceRecord.mServiceIntent;
         ServiceInfo serviceInfo = proxyServiceRecord.mServiceInfo;
         IBinder token = proxyServiceRecord.mToken;
         AppConfig process = BActivityThread.getAppConfig();
         boolean matches = process != null && process.userId == proxyServiceRecord.mUserId
                 && serviceInfo.packageName.equals(process.packageName);
-        if (BuildConfig.LITESPACE && "org.litespace.probe.service".equals(serviceInfo.packageName)) {
-            Log.i("LiteSpaceRoute", "stage=dispatch space=" + (process == null ? -1 : process.userId)
+        if (binding && ProbeRoutes.tracks(serviceInfo.packageName)) {
+            ProbeRoutes.record("stage=dispatch space=" + (process == null ? -1 : process.userId)
                     + " result=" + (matches ? "matched" : "rejected"));
         }
         if (!matches) return null;

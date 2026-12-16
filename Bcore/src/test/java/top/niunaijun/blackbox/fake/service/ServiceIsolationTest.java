@@ -2,6 +2,7 @@ package top.niunaijun.blackbox.fake.service;
 
 import android.app.IServiceConnection;
 import android.content.ComponentName;
+import android.content.Context;
 import android.os.IBinder;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
@@ -9,12 +10,17 @@ import android.content.pm.ServiceInfo;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.mockito.MockedStatic;
 
+import java.io.File;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
 
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.app.dispatcher.AppServiceDispatcher;
 import top.niunaijun.blackbox.entity.AppConfig;
@@ -27,6 +33,7 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 public class ServiceIsolationTest {
+    @Rule public final TemporaryFolder cache = new TemporaryFolder();
     private static final String SERVICE = "org.litespace.probe.service";
     private static final String HOST = "com.onebitmonochrome.blacksbbox.devtest";
     private final BPackageManager packages = mock(BPackageManager.class);
@@ -147,6 +154,52 @@ public class ServiceIsolationTest {
                 String.class, Object.class, long.class, String.class, int.class);
         return IActivityManagerProxy.BindServiceCommon(this, method,
                 new Object[]{null, null, request, null, null, 1L, "client", 0}, 6);
+    }
+
+    private File routeFile() {
+        org.junit.Assume.assumeTrue(BuildConfig.LITESPACE);
+        Context context = mock(Context.class);
+        when(context.getCacheDir()).thenReturn(cache.getRoot());
+        core.when(BlackBoxCore::getContext).thenReturn(context);
+        return new File(cache.getRoot(), "litespace-routes.txt");
+    }
+
+    @Test public void missingProbeRecordsBothRoutesWithoutLogcat() throws Throwable {
+        File file = routeFile();
+        assertTrue(file.createNewFile());
+        missingServiceCannotResolveOnHost();
+        t7MissingServiceDoesNotBindHost();
+        ComponentName target = component(SERVICE, local.serviceInfo.name);
+        when(request.getComponent()).thenReturn(target);
+        when(request.getPackage()).thenReturn(null);
+        missingServiceCannotResolveOnHost();
+        t7MissingServiceDoesNotBindHost();
+        assertEquals(java.util.List.of(
+                "stage=resolve space=1 mode=action result=missing",
+                "stage=bind space=1 mode=action target=none result=unavailable ms=0",
+                "stage=resolve space=1 mode=explicit result=missing",
+                "stage=bind space=1 mode=explicit target=none result=unavailable ms=0"
+        ), Files.readAllLines(file.toPath()));
+    }
+
+    @Test public void recordingRequiresAnActiveRoundAndOnlyTracksTheProbe() throws Throwable {
+        File file = routeFile();
+        t7MissingServiceDoesNotBindHost();
+        assertFalse(file.exists());
+        assertTrue(file.createNewFile());
+        missingGoogleServicesAreNotForwarded();
+        assertEquals(0, file.length());
+    }
+
+    @Test public void capturesRejectedDispatchAsWellAsSubmittedBinding() throws Throwable {
+        File file = routeFile();
+        assertTrue(file.createNewFile());
+        t7LocalServiceBindsOnlyProxy();
+        dispatchRejectsRecycledProxyInAnotherSpace();
+        assertEquals(java.util.List.of(
+                "stage=bind space=1 mode=action target=proxy result=submitted ms=0",
+                "stage=dispatch space=0 result=rejected"
+        ), Files.readAllLines(file.toPath()));
     }
 
     @Test public void t7MissingServiceDoesNotBindHost() throws Throwable {

@@ -36,6 +36,7 @@ import top.niunaijun.blackbox.fake.service.base.PkgMethodProxy;
 import top.niunaijun.blackbox.fake.service.base.ValueMethodProxy;
 import top.niunaijun.blackbox.media.BlackBoxMediaContract;
 import top.niunaijun.blackbox.utils.MethodParameterUtils;
+import top.niunaijun.blackbox.utils.ProbeRoutes;
 import top.niunaijun.blackbox.utils.Reflector;
 import top.niunaijun.blackbox.utils.Slog;
 import top.niunaijun.blackbox.utils.compat.BuildCompat;
@@ -190,7 +191,13 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             Intent intent = (Intent) args[0];
             String resolvedType = (String) args[1];
             int flags = MethodParameterUtils.toInt(args[2]);
-            ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, flags, resolvedType, BlackBoxCore.getUserId());
+            int userId = BlackBoxCore.getUserId();
+            ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, flags, resolvedType, userId);
+            if (ProbeRoutes.tracks(AppSystemEnv.servicePackage(intent))) {
+                ProbeRoutes.record("stage=resolve space=" + userId
+                        + " mode=" + (intent.getComponent() == null ? "action" : "explicit")
+                        + " result=" + (resolveInfo == null ? "missing" : "local"));
+            }
             if (resolveInfo != null) {
                 return resolveInfo;
             }

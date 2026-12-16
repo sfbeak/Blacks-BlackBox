@@ -15,7 +15,6 @@ import android.os.IBinder;
 import android.os.IInterface;
 import android.os.SystemClock;
 import android.text.TextUtils;
-import android.util.Log;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationTargetException;
@@ -33,7 +32,6 @@ import black.android.content.BRContentProviderNative;
 import black.android.content.pm.BRUserInfo;
 import black.android.util.BRSingleton;
 import top.niunaijun.blackbox.BlackBoxCore;
-import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.core.GmsCore;
 import top.niunaijun.blackbox.core.env.AppSystemEnv;
@@ -59,6 +57,7 @@ import top.niunaijun.blackbox.proxy.record.ProxyBroadcastRecord;
 import top.niunaijun.blackbox.proxy.record.ProxyServiceRecord;
 import top.niunaijun.blackbox.proxy.record.ProxyPendingRecord;
 import top.niunaijun.blackbox.utils.MethodParameterUtils;
+import top.niunaijun.blackbox.utils.ProbeRoutes;
 import top.niunaijun.blackbox.utils.Reflector;
 import top.niunaijun.blackbox.utils.compat.ActivityManagerCompat;
 import top.niunaijun.blackbox.utils.compat.BuildCompat;
@@ -457,6 +456,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         long started = SystemClock.elapsedRealtime();
         int userId = BActivityThread.getUserId();
         String target = AppSystemEnv.servicePackage(intent);
+        boolean explicit = intent.getComponent() != null;
         String route = "none";
         String result = "unavailable";
         try {
@@ -516,8 +516,9 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             result = "routing_error";
             return 0;
         } finally {
-            if (BuildConfig.LITESPACE && "org.litespace.probe.service".equals(target)) {
-                Log.i("LiteSpaceRoute", "stage=bind space=" + userId + " target=" + route
+            if (ProbeRoutes.tracks(target)) {
+                ProbeRoutes.record("stage=bind space=" + userId
+                        + " mode=" + (explicit ? "explicit" : "action") + " target=" + route
                         + " result=" + result + " ms=" + (SystemClock.elapsedRealtime() - started));
             }
         }
