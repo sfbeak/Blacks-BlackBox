@@ -26,6 +26,7 @@ import top.niunaijun.blackbox.core.system.pm.IBPackageManagerService;
 import top.niunaijun.blackbox.entity.pm.InstallOption;
 import top.niunaijun.blackbox.entity.pm.InstallResult;
 import top.niunaijun.blackbox.entity.pm.InstalledPackage;
+import top.niunaijun.blackbox.utils.ProbeRoutes;
 import top.niunaijun.blackbox.utils.TransactionThrottler;
 
 
@@ -95,8 +96,9 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
     }
 
     public Intent getLaunchIntentForPackage(String packageName, int userId) {
-        
+        boolean trace = ProbeRoutes.tracks(packageName) && BlackBoxCore.get().isMainProcess();
         if (shouldUseFallbackMode()) {
+            if (trace) ProbeRoutes.record("stage=launch space=" + userId + " result=pm_unavailable");
             Log.w(TAG, "Using fallback launch intent for " + packageName + " due to service failures");
             return createFallbackLaunchIntent(packageName);
         }
@@ -121,12 +123,14 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
                     userId);
         }
         if (ris == null || ris.size() <= 0) {
+            if (trace) ProbeRoutes.record("stage=launch space=" + userId + " result=no_entry");
             return null;
         }
         Intent intent = new Intent(intentToResolve);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.setClassName(ris.get(0).activityInfo.packageName,
                 ris.get(0).activityInfo.name);
+        if (trace) ProbeRoutes.record("stage=launch space=" + userId + " result=ready");
         return intent;
     }
     
@@ -606,7 +610,10 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
                 Log.w(TAG, "PackageManager service is null in installPackageAsUser, returning install error");
                 return new InstallResult().installError("PackageManager service unavailable");
             }
-            return service.installPackageAsUser(file, option, userId);
+            InstallResult result = service.installPackageAsUser(file, option, userId);
+            // A successful local install proves the manager is responsive again.
+            if (BuildConfig.LITESPACE && result != null && result.success) transactionThrottler.reset();
+            return result;
         } catch (RemoteException e) {
             crash(e);
         }
