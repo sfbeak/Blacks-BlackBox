@@ -2,6 +2,20 @@
 
 仅供本地测试。使用 /e/OS、Android 16、ARM64。保留现有 microG、FakeStore、Root 环境和 OurPlay。只用普通应用权限，不开 VPN，不登录账号，不导入个人应用。此次只测容器和两个自建探针。
 
+## Fedora USB 引导验收
+
+在接着手机、`adb devices` 显示 `device` 的电脑上，解锁目标手机。在下载目录执行以下命令，保留 ZIP 原样。脚本只用 Python 3 标准库和本机 adb，不开启网络调试。
+
+```sh
+python3 LiteSpace-Fedora-USB.zip
+```
+
+脚本检查 Android 16、ARM64 和目标机型。系统只安装测试容器。已有同名包时核对摘要，版本不符即停止。A、B 只复制到「下载 → LiteSpace-P1」。脚本会强行停止并用桌面启动入口重开 LiteSpace 三次。每次实际看到 User 0 且能打开并退出文件选择器后，才在电脑输入 `y`。T1–T6 依据终端提示在手机内操作，脚本按本轮时间和容器 UID 读取 LiteSpaceRoute 标签并检查去向。测试期间不要在系统层安装探针。
+
+未达到预期就停止，记录首个错误。可用 Ctrl+C 退出。只需回传末尾的「LiteSpace 本机核验摘要」及首个不符的现象。摘要包含系统构建号，不含序列号、原始日志或标记。已通过此前项目、确认空间状态仍符合下表前提时，可在命令末尾加起始步骤，例如 `T2`。脚本不会自动删除或重置任何空间。商店核实仍须单独记录。
+
+脚本源码为 `validation/fedora_usb.py`，交付 ZIP 中为 `__main__.py`。仓库根目录可执行 `python3 -B -m unittest discover -s validation` 测试脚本。电脑端模拟无法证明手机验收通过。使用原先三个 APK 手动验收时，按下文操作。
+
 ## 装机前
 
 1. 对照随包的 `SHA256SUMS.txt` 核对文件。**只有 `LiteSpace-arm64-debug.apk` 安装到系统**。A 和 B 只作为文件保存到手机的“下载”目录，别在文件管理器里点击安装。若同包名测试版签名冲突，保留旧数据并停下。
