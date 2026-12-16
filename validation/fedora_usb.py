@@ -1,4 +1,5 @@
 """Offline USB acceptance helper. Run the packaged ZIP with python3 on the USB host."""
+from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
@@ -12,6 +13,7 @@ import zipfile
 HOST = "com.onebitmonochrome.blacksbbox.devtest"
 ENTRY = HOST + "/com.onebitmonochrome.blacksbbox.view.main.WelcomeActivity"
 APK = "LiteSpace-arm64-debug.apk"
+PREVIOUS = "3854aea45d4a36a6bef70d516822983ac7bad684ef605a338b59ab670e3bd934"
 PROBES = ("A-probe-client.apk", "B-probe-service.apk")
 STEPS = ("P0", "T1", "T2", "T3", "T4", "T5", "T6")
 
@@ -31,6 +33,8 @@ def adb(*args):
                 raise Stop(message)
         status = re.search(r"INSTALL_(?:FAILED|PARSE_FAILED)_[A-Z0-9_]+", error)
         operation = args[1].split()[0] if args[0] == "shell" else args[0]
+        if operation == "run-as":
+            raise Stop("无法访问 LiteSpace 调试包的本轮记录。请保留现场，无需 Root。")
         raise Stop(status[0] if status else f"ADB {operation} 失败，退出码 {p.returncode}")
     return p.stdout.strip()
 
@@ -39,8 +43,12 @@ def shell(*args):
     return adb("shell", shlex.join(args))
 
 
+def observed(message):
+    return input(message + "\n符合预期请输入 y 再回车，其他输入停止 > ").strip().lower() == "y"
+
+
 def confirm(message):
-    if input(message + "\n符合预期请输入 y 再回车，其他输入停止 > ").strip().lower() != "y":
+    if not observed(message):
         raise Stop("未确认预期结果，请记录第一个不符项")
 
 
@@ -67,21 +75,25 @@ def stage(user, folder, manifest):
         if "package:" + pkg in shell("pm", "list", "packages", "--user", user, pkg).splitlines():
             raise Stop("系统层已有探针，请保留现状，先核实安装来源")
 
-    def uid():
-        packages = shell("pm", "list", "packages", "-U", "--user", user, HOST)
-        return re.search(r"^package:" + re.escape(HOST) + r" uid:(\d+)$", packages, re.M)
+    def installed_digest():
+        base = shell("pm", "path", "--user", user, HOST).splitlines()
+        if len(base) != 1 or not base[0].startswith("package:/"):
+            raise Stop("无法确认已安装的测试包")
+        return shell("sha256sum", base[0][8:]).partition(" ")[0]
 
-    installed = uid()
-    if not installed:
-        status = adb("install", "--user", user, "-R", "-t", str(folder / APK))
+    packages = shell("pm", "list", "packages", "--user", user, HOST)
+    installed = "package:" + HOST in packages.splitlines()
+    digest = installed_digest() if installed else None
+    if digest != apks[APK]["sha256"]:
+        if installed and digest != PREVIOUS:
+            raise Stop("手机上的同名包与本次交付不同，未覆盖、未卸载")
+        if installed:
+            print("已核对首轮测试包，将保留空间数据更新 LiteSpace。")
+        status = adb("install", "--user", user, "-r" if installed else "-R", "-t", str(folder / APK))
         if "Success" not in status:
             raise Stop("安装未成功")
-        installed = uid()
-    base = shell("pm", "path", "--user", user, HOST).splitlines()
-    if not installed or len(base) != 1 or not base[0].startswith("package:/"):
-        raise Stop("无法确认已安装的测试包")
-    if not shell("sha256sum", base[0][8:]).startswith(apks[APK]["sha256"] + " "):
-        raise Stop("手机上的同名包与本次交付不同，未覆盖、未卸载")
+        if installed_digest() != apks[APK]["sha256"]:
+            raise Stop("安装后的 LiteSpace 摘要不符")
     dest = "/storage/emulated/" + user + "/Download/LiteSpace-P1"
     shell("mkdir", "-p", dest)
     for name in PROBES:
@@ -91,7 +103,6 @@ def stage(user, folder, manifest):
             adb("push", str(folder / name), path)
         if not shell("sha256sum", path).startswith(digest + " "):
             raise Stop(name + " 在下载目录中的摘要不符，请核对现有文件")
-    return installed[1]
 
 
 def cold_start(user):
@@ -102,45 +113,69 @@ def cold_start(user):
         raise Stop("系统未确认启动成功")
     state = re.search(r"^LaunchState: (\w+)", status, re.M)
     if state and state[1] != "COLD":
-        raise Stop("系统记录的启动状态不是冷启动")
+        raise Stop("系统记录的启动状态不是冷启动，状态为 " + state[1])
     elapsed = re.search(r"^TotalTime: (\d+)", status, re.M)
     return elapsed[1] + "ms" if elapsed else "耗时未知"
 
 
+@contextmanager
+def route_round(user):
+    # Read exactly one test window, without relying on logcat retention or timestamps.
+    profile = ("--user", user) if user != "0" else ()
+    cmd = ("run-as", HOST, *profile, "sh", "-c")
+    path = "cache/litespace-routes.txt"
+    shell(*cmd, f"umask 077 && mkdir -p cache && echo begin > {path}")
+    lines = []
+    try:
+        yield lines
+    finally:
+        result = shell(*cmd, f"cat {path} && rm -f {path}").splitlines()
+        if not result or result[0] != "begin":
+            raise Stop("本轮记录文件丢失，不能判定服务去向")
+        lines.extend(result[1:])
+
+
 def check_routes(log, space, present):
     times = []
+    modes = []
+    resolved = 0
     dispatched = 0
     target = "proxy result=submitted" if present else "none result=unavailable"
+    result = "local" if present else "missing"
     for line in log.splitlines():
-        if not line or line.startswith("---------"):
-            continue
-        match = re.fullmatch(rf"stage=bind space={space} target={target} ms=(\d+)", line)
+        match = re.fullmatch(rf"stage=bind space={space} mode=(action|explicit) target={target} ms=(\d+)", line)
         if match:
-            times.append(int(match[1]))
+            modes.append(match[1])
+            times.append(int(match[2]))
+        elif re.fullmatch(rf"stage=resolve space={space} mode=(action|explicit) result={result}", line):
+            resolved += 1
         elif present and line == f"stage=dispatch space={space} result=matched":
             dispatched += 1
         else:
-            failure = re.fullmatch(r"stage=(bind|dispatch) space=(-?\d+) (?:target=([a-z]+) )?result=([a-z_]+)(?: ms=\d+)?", line)
+            failure = re.fullmatch(r"stage=(resolve|bind|dispatch) space=(-?\d+) (?:mode=(action|explicit) )?(?:target=([a-z]+) )?result=([a-z_]+)(?: ms=\d+)?", line)
             raise Stop("异常路由 " + (" ".join(failure.groups("-")) if failure else "记录格式未知"))
-    if len(times) != (10 if present else 2) or (present and not dispatched):
-        raise Stop(f"路由证据不足或重复，绑定 {len(times)} 条，分发 {dispatched} 条")
-    return f"User{space} {target.split()[0]}×{len(times)} 分发{dispatched} 最慢绑定{max(times)}ms"
+    repeat = 5 if present else 1
+    counts = (f"解析 {resolved}，绑定 {len(times)}（动作 {modes.count('action')}，"
+              f"显式 {modes.count('explicit')}），分发 {dispatched}")
+    if modes != ["action"] * repeat + ["explicit"] * repeat or (present and not dispatched):
+        raise Stop("私有记录可读，路由证据不足或重复。" + counts)
+    return f"User{space} {target.split()[0]}×{len(times)} {counts}，最慢绑定 {max(times)}ms"
 
 
-def run(user, uid, start, report):
+def run(user, start, report):
     def probe(space, present, action):
         report.append(f"{step} User{space} 待确认")
-        stamp = shell("date", "+%s.%N")
-        if not re.fullmatch(r"\d+\.\d{3,9}", stamp):
-            raise Stop("无法确定本轮的手机时间")
-        print(f"\n{step} · User {space}　{action}")
-        if present:
-            confirm("在 A 输入本空间 B 的标记，核验同空间响应。应显示 10 次均正确，核对本空间 B 计数增加 10。")
-        else:
-            confirm("在 A 检查 B 缺失。应显示两次均不可用，界面可继续操作。若另一空间有 B，核对其计数未变。")
-        lines = shell("logcat", "-b", "main", "-t", stamp, "-v", "raw", "--uid=" + uid,
-                      "-s", "LiteSpaceRoute:I", "*:S")
-        report[-1] = step + " " + check_routes(lines, space, present)
+        with route_round(user) as lines:
+            print(f"\n{step} · User {space}　{action}")
+            if present:
+                ok = observed("在 A 输入本空间 B 的标记，核验同空间响应。应显示 10 次均正确，核对本空间 B 计数增加 10。")
+            else:
+                ok = observed("在 A 点一次检查 B 缺失。应显示两次均不可用，界面可继续操作。若另一空间有 B，核对其计数未变。")
+        summary = check_routes("\n".join(lines), space, present)
+        if not ok:
+            raise Stop("界面或计数未确认，不能通过。路由记录为 " + summary)
+        report[-1] = step + " " + summary
+        print(report[-1])
 
     for step in STEPS[STEPS.index(start):]:
         print("\n开始 " + step)
@@ -150,7 +185,7 @@ def run(user, uid, start, report):
                 confirm(f"第 {attempt}/3 次启动。确认出现 User 0，点添加应用能打开文件选择器，取消返回。拒绝无关授权。")
                 report.append(f"P0 {attempt}/3 启动及选择器已确认 {timing}")
         elif step == "T1":
-            probe(0, False, "仅导入 A。请通过添加应用选择 下载/LiteSpace-P1 内的文件。")
+            probe(0, False, "打开 LiteSpace · Test，确认 User 0 只有 A。已导入 A 就直接打开，否则从下载/LiteSpace-P1 导入 A。不要导入 B。")
         elif step == "T2":
             probe(0, True, "导入并打开 B。私下记下标记和请求数，返回容器长按 B 选停止运行。")
         elif step == "T3":
@@ -184,9 +219,9 @@ def main():
             report += [f"{name} {manifest['apks'][name]['sha256']}" for name in (APK, *PROBES)]
             for name in (APK, *PROBES):
                 (Path(tmp) / name).write_bytes(bundle.read(name))
-            uid = stage(user, Path(tmp), manifest)
+            stage(user, Path(tmp), manifest)
         report.append("测试包和下载目录中的探针均已核对")
-        run(user, uid, start, report)
+        run(user, start, report)
         return 0
     except (Stop, KeyboardInterrupt, EOFError, OSError, subprocess.TimeoutExpired, zipfile.BadZipFile) as error:
         if isinstance(error, FileNotFoundError) and error.filename == "adb":
