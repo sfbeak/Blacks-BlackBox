@@ -1449,6 +1449,7 @@ public class BActivityThread extends IBActivityThread.Stub {
     }
 
     private void onBeforeApplicationOnCreate(String packageName, String processName, Application application) {
+        BlackBoxCore.get().trackVisibleActivities(application);
         for (AppLifecycleCallback appLifecycleCallback : BlackBoxCore.get().getAppLifecycleCallbacks()) {
             appLifecycleCallback.beforeApplicationOnCreate(packageName, processName, application, BActivityThread.getUserId());
         }

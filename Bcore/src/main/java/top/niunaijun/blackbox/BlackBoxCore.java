@@ -1,11 +1,13 @@
 package top.niunaijun.blackbox;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.Application;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.content.ContentProviderClient;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -965,7 +967,40 @@ public class BlackBoxCore extends ClientConfiguration {
         HookManager.get().init();
     }
 
+    public void trackVisibleActivities(Application app) {
+        if (!BuildConfig.LITESPACE) return;
+        // Cached Binder handles alone don't tell Android that the visible client needs :black.
+        app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            private int started;
+            private ContentProviderClient server;
+
+            @Override public void onActivityStarted(Activity activity) {
+                started++;
+                if (server == null) {
+                    server = getContext().getContentResolver()
+                            .acquireUnstableContentProviderClient(ProxyManifest.getBindProvider());
+                }
+            }
+
+            @Override public void onActivityStopped(Activity activity) {
+                if (--started == 0 && server != null) {
+                    server.release();
+                    server = null;
+                }
+            }
+
+            @Override public void onActivityCreated(Activity activity, Bundle state) {}
+            @Override public void onActivityResumed(Activity activity) {}
+            @Override public void onActivityPaused(Activity activity) {}
+            @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
+            @Override public void onActivityDestroyed(Activity activity) {}
+        });
+    }
+
     public void doCreate() {
+        if (BuildConfig.LITESPACE && isMainProcess() && getContext().getApplicationContext() instanceof Application app) {
+            trackVisibleActivities(app);
+        }
         
         installSystemHooks();
         
