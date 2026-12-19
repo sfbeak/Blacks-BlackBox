@@ -343,12 +343,10 @@ public class BlackBoxCore extends ClientConfiguration {
     private IBinder getServiceInternal(String name) {
         IBinder binder = mServices.get(name);
         if (binder != null && binder.isBinderAlive()) {
-            return binder;
-        }
-        
-        
-        
-        if (isMainProcess() && !isBlackProcessRunning()) {
+            // A cached process may be frozen while its Binder still reports alive.
+            // Reacquire through our provider so Android can resume the process.
+            if (!BuildConfig.LITESPACE || binder.pingBinder()) return binder;
+        } else if (isMainProcess() && !isBlackProcessRunning()) {
             Slog.w(TAG, "Main process trying to access service " + name + " but black process not running, starting it...");
             startBlackProcess();
             
