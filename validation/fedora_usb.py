@@ -15,6 +15,7 @@ ENTRY = HOST + "/com.onebitmonochrome.blacksbbox.view.main.WelcomeActivity"
 APK = "LiteSpace-arm64-debug.apk"
 PREVIOUS = "3854aea45d4a36a6bef70d516822983ac7bad684ef605a338b59ab670e3bd934"
 V2 = "27ce9ea6df10a46ee9eeb3e4c4fe745a3dd29250668abbaf5664ecc12e14c4ba"
+V3 = "f62edb1b387f68af56c321bdd832720d75f28c1dc204c13ace496985c2adba55"
 PROBES = ("A-probe-client.apk", "B-probe-service.apk")
 STEPS = ("P0", "T1", "T2", "T3", "T4", "T5", "T6")
 
@@ -86,7 +87,7 @@ def stage(user, folder, manifest):
     installed = "package:" + HOST in packages.splitlines()
     digest = installed_digest() if installed else None
     if digest != apks[APK]["sha256"]:
-        if installed and digest not in (PREVIOUS, V2):
+        if installed and digest not in (PREVIOUS, V2, V3):
             raise Stop("手机上的同名包与本次交付不同，未覆盖、未卸载")
         if installed:
             print("已核对旧版，将保留空间数据更新 LiteSpace。不要卸载 A、B 或 LiteSpace。")
