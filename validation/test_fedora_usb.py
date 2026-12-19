@@ -114,7 +114,8 @@ class UsbTest(unittest.TestCase):
             return self.manifest["apks"][name]["sha256"] + "  file"
         path = "package:/data/app/test/base.apk"
         for old in (usb.PREVIOUS, "27ce9ea6df10a46ee9eeb3e4c4fe745a3dd29250668abbaf5664ecc12e14c4ba",
-                    "f62edb1b387f68af56c321bdd832720d75f28c1dc204c13ace496985c2adba55"):
+                    "f62edb1b387f68af56c321bdd832720d75f28c1dc204c13ace496985c2adba55",
+                    "fb4e72ec318f492461fb556fe1fe7b9b07222d9bed2d9204c22029c2a42604ca"):
             adb.reset_mock()
             adb.side_effect = ["", "", f"package:{usb.HOST}", path, old + "  file",
                                "Success", path, digest(usb.APK), "", "", digest(usb.PROBES[0]),
