@@ -1454,6 +1454,17 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
                     previousUserStates = copyUserStates(previousSettings.userState);
                 }
             }
+            if (BuildConfig.LITESPACE) {
+                boolean requiresSplit = aPackage.mAppMetaData != null
+                        && aPackage.mAppMetaData.getBoolean("com.android.vending.splits.required");
+                if (!InstallVerification.hasRequiredSplits(apkFile, selectedSplits, requiresSplit)) {
+                    return result.installError(packageName, "缺少必需分包，请选择完整安装包。");
+                }
+                if (previousSettings != null && !InstallVerification.matchesInstalled(
+                        BlackBoxCore.getPackageManager(), previousSettings.pkg.baseCodePath, aPackage)) {
+                    return result.installError(packageName, "更新签名不一致或无法核实，已保留旧版。");
+                }
+            }
             if (previousSettings == null) {
                 enabledStateSnapshot = mEnabledSettings.snapshotPackageOverrides(
                         aPackage.packageName, null);

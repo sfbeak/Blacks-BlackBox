@@ -13,6 +13,7 @@ import black.android.content.pm.BRPackageParserLollipop22;
 import black.android.content.pm.BRPackageParserMarshmallow;
 import black.android.content.pm.BRPackageParserNougat;
 import black.android.content.pm.BRPackageParserPie;
+import top.niunaijun.blackbox.BuildConfig;
 
 import static android.os.Build.VERSION_CODES.LOLLIPOP;
 import static android.os.Build.VERSION_CODES.LOLLIPOP_MR1;
@@ -52,7 +53,7 @@ public class PackageParserCompat {
 
     public static void collectCertificates(PackageParser parser, Package p, int flags) throws Throwable {
         if (BuildCompat.isPie()) {
-            BRPackageParserPie.getWithException().collectCertificates(p, true);
+            BRPackageParserPie.getWithException().collectCertificates(p, !BuildConfig.LITESPACE);
         } else if (API_LEVEL >= N) {
             BRPackageParserNougat.getWithException().collectCertificates(p, flags);
         } else if (API_LEVEL >= M) {

@@ -93,6 +93,32 @@ public class InstallBackupRecoveryTest {
     }
 
     @Test
+    public void interruptedUpdateRestoresWholeSplitSetAndKeepsUserData() throws Exception {
+        File cache = temporaryFolder.newFolder("cache");
+        File root = temporaryFolder.newFolder("apps");
+        File data = temporaryFolder.newFile("touch-count");
+        write(data, "3");
+        File active = new File(root, PACKAGE);
+        assertTrue(active.mkdir());
+        String[] paths = {"base.apk", "splits/base-arm64_v8a.apk", "splits/base-zh.apk"};
+        assertTrue(new File(active, "splits").mkdir());
+        for (String path : paths) write(new File(active, path), "v1-" + path);
+
+        File backup = new File(cache, "install_backup_" + PACKAGE + "_" + UUID_ONE);
+        assertTrue(active.renameTo(backup));
+        assertTrue(active.mkdir());
+        write(new File(active, "base.apk"), "v2");
+
+        assertTrue(InstallBackupRecovery.recoverPackage(cache, root, PACKAGE, (pkg, dir) -> {
+            for (String path : paths) if (!new File(dir, path).isFile()) return false;
+            return true;
+        }).isEmpty());
+        for (String path : paths) assertEquals("v1-" + path, read(new File(active, path)));
+        assertEquals("3", read(data));
+        assertFalse(backup.exists());
+    }
+
+    @Test
     public void retainsUsableCanonicalAndRetriesBackupCleanup() throws Exception {
         File cacheDir = temporaryFolder.newFolder("cache");
         File appRootDir = temporaryFolder.newFolder("apps");
