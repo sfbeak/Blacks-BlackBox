@@ -1,16 +1,20 @@
 # LiteSpace 手机操作单
 
-**PJZ110 已完成 T4。** 两个空间都有 A 和 B。User 0 的 B 累计 21 次，User 1 的 B 累计 10 次。无需重装。下一步 T5 只在确认可以删除 User 0 的 B 及其测试记录后进行。
+**PJZ110 已完成 T1 至 T6。** 手机已回到 User 0，里面只有 A。User 1 中保留 A 和 B，B 的累计次数为 30。无需重新安装或卸载。两空间均未安装 Google 组件。
 
-## 从 T5 继续
+## 如需在当前手机复测，只做 T6
 
-使用 `LiteSpace-USB-v5.1.zip`，三个 APK 和 v5 相同。电脑已通过 USB 连接并有其他人远程核验时，不要同时运行本地脚本。自行核验时，在压缩包所在目录打开终端。Windows 已装 Python 3 并能运行 `adb` 时用下面这一行。
+使用 `LiteSpace-P1-IPC.zip`，三个 APK 和 v5 相同。电脑已通过 USB 连接并有其他人远程核验时，不要同时运行本地脚本。自行核验时，在压缩包所在目录打开终端。Windows 已装 Python 3 并能运行 `adb` 时用下面这一行。
 
 ```cmd
-py -3 LiteSpace-USB-v5.1.zip T5
+py -3 LiteSpace-P1-IPC.zip T6
 ```
 
-Fedora 在压缩包所在目录执行 `python3 LiteSpace-USB-v5.1.zip T5`。等电脑显示「开始 T5」，每完成一行就回电脑输入一次 `y` 并按回车。任何一步不符合预期都输入 `n` 停止。
+Fedora 在压缩包所在目录执行 `python3 LiteSpace-P1-IPC.zip T6`。等电脑显示「开始 T6」。先打开 User 1 的 B，记下标记和次数，然后回电脑输入 `y` 并按回车。电脑会重开 LiteSpace。按提示逐步核对。若没有其他操作，User 1 应从 30 次增至 40 次。不要卸载任何应用。任何一步不符合预期都输入 `n` 停止。
+
+## 只有两个空间都装了 A 和 B 时才从 T5 开始
+
+把上方命令末尾的 `T6` 改为 `T5`。等电脑显示「开始 T5」，每完成一行就回电脑输入一次 `y` 并按回车。
 
 | 步骤 | 手机上怎么做 | 输入 y 的条件 |
 |---|---|---|
@@ -23,10 +27,10 @@ Fedora 在压缩包所在目录执行 `python3 LiteSpace-USB-v5.1.zip T5`。等�
 
 ## 需要复测 T2 时
 
-**只在 User 0 已有 A 和 B 时复测 T2。** 手机用 USB 接上 Fedora，保持解锁。在电脑下载 `LiteSpace-USB-v5.1.zip`，无需解压。在终端复制下面一行，按回车。行尾有 `T2`。
+**只在 User 0 已有 A 和 B 时复测 T2。** 手机用 USB 接上 Fedora，保持解锁。在电脑下载 `LiteSpace-P1-IPC.zip`，无需解压。在终端复制下面一行，按回车。行尾有 `T2`。
 
 ```sh
-python3 "$(xdg-user-dir DOWNLOAD)/LiteSpace-USB-v5.1.zip" T2
+python3 "$(xdg-user-dir DOWNLOAD)/LiteSpace-P1-IPC.zip" T2
 ```
 
 电脑会检查旧版并保留数据更新 LiteSpace。等电脑显示「开始 T2」。按下面的顺序操作，每做完一行，才回电脑输入一次 `y` 并按回车。
@@ -43,9 +47,9 @@ python3 "$(xdg-user-dir DOWNLOAD)/LiteSpace-USB-v5.1.zip" T2
 
 **遇到「启动失败」、只停在第 1 行或其他结果不对，输入 `n` 并按回车。** 不要反复点。把电脑最后的「本机核验摘要」和手机上的第一条报错发回来。无需发送标记、序列号、账号或整份日志。电脑进入 T3 时，跳过下面的全新安装说明，继续跟着电脑做。
 
-## 只有在 User 0 还没有 B 时才从 T1 开始
+## 空白测试环境从 T1 开始
 
-如果空间是空的，或 User 0 只有 A，把命令末尾的 `T2` 换为 `T1`。电脑只会把两个探针文件放进手机的「下载 → LiteSpace-P1」。不要用文件管理器安装这两个 APK。添加 A 和 B 的操作都在 LiteSpace 内完成。
+如果两个空间都是空的，或只有 User 0 装了 A、其他空间没有探针，把命令末尾的 `T2` 换为 `T1`。电脑只会把两个探针文件放进手机的「下载 → LiteSpace-P1」。不要用文件管理器安装这两个 APK。添加 A 和 B 的操作都在 LiteSpace 内完成。
 
 ## T1 只添加 A
 
