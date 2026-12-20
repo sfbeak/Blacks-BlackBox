@@ -1,19 +1,19 @@
 # LiteSpace P0 与 P1 验收报告
 
-**内部 IPC 已通过，游戏兼容性未验证。** PJZ110 的 P0、T1（v2）和 T2 至 T6（v5）真机验收通过，T7 本地模拟通过。两空间均无 Play 商店、Google Play 服务和 Google 服务框架的安装记录，均未解析到可用的目标商店服务。P1 的商店来源与运行验收仍受阻，尚未进入 P2。
+**内部 IPC 已通过，游戏兼容性未验证。** PJZ110 的 P0、T1（v2）和 T2 至 T6（v5）真机验收通过，T7 本地模拟通过。P1-B 已核对商店签名、空间内安装记录及服务归属。v5 可以打开登录页，但商店后台进程崩溃。v6 已修复容器中复现的进程选择问题，真机复测待授权。按要求停在 P1-B，尚未进入 P2。
 
 成功的 T2、T4、T5、T6 合计 5 轮、50 次正确响应，按动作和显式组件各 25 次。缺少服务的 T1、T3、T5、T6 合计 8 次明确拒绝、0 次分发。上述通过轮次均未观察到向宿主同名应用转发。早期失败尝试不计入这些数字，见下表。具体操作见同目录《真机清单》（仓库内为 `validation/README.md`）。
 
 ## 构建与来源
 
-- [sfbeak/Blacks-BlackBox](https://github.com/sfbeak/Blacks-BlackBox) 检出提交与 `origin/main` 和目标基线均为 `ef0b30d8d7291b152ac35b1c46915927ead294c8`。首编前工作区无改动。开发分支 `dev/litespace-smoke`，本次 v5 容器编译代码为 `bcccb11d226389a152417172e965bfc720850829`。USB 脚本 v5.1 为 `5294002`，探针测试为 `1e8fa0f`，与 v5 的三个 APK 完全一致。没有推送远端。
+- [sfbeak/Blacks-BlackBox](https://github.com/sfbeak/Blacks-BlackBox) 检出提交与 `origin/main` 和目标基线均为 `ef0b30d8d7291b152ac35b1c46915927ead294c8`。首编前工作区无改动。开发分支 `dev/litespace-smoke`，本次交付 v6 的代码为 `2dedff9176d49ec8655753090c522a2a0ead60de`。沿用 USB 脚本 v5.1（`5294002`）及探针测试（`1e8fa0f`）。没有推送远端。
 - Linux x86_64，Temurin 21.0.13，Gradle 8.11.1，AGP 8.10.1，Kotlin 2.2.20，SDK 35，Build Tools 35.0.0，NDK 28.2.13676358。保留 targetSdk 28、图库占位模块、上游许可证和署名。本环境预装了工具和依赖缓存，Gradle 初始化脚本把第三方镜像限定到五组旧依赖。首次在其他电脑构建需联网取得依赖和 Robolectric 的 API 35 运行库。
 - 上游原配置首次编译成功。原始 ARM64 APK 的 SHA-256 为 `41fdcd9ec5e18e9294e2456f386c419d437b252cdf0eedf781d778cf363d2fb1`。原始单测 Bcore 112 项、app 51 项全部通过。首编产物包含对外开放的自动化入口，未放进交付包。安全设置和精简清单针对开发测试版，复现时须保留 `-PblackboxDevtest=true`。
 - 交付版使用同一个本地调试证书，证书 SHA-256 为 `c253e1e49cfb8589ea0a4a26d8eadb8307be5e7a7c93598a64d8518e11940a79`。私钥不随包交付。另行构建时证书或文件摘要可能变化，三个包应使用一致的构建环境。签名不符时不要直接卸载或清除数据。
 
 | 文件 | 包名 | APK SHA-256 |
 |---|---|---|
-| `LiteSpace-arm64-debug.apk` | `com.onebitmonochrome.blacksbbox.devtest` | `82b0e05dc7d1f095a35cf1ad6f0502ae7686573997793d5b812f60bb7f5c5ed7` |
+| `LiteSpace-arm64-debug.apk` | `com.onebitmonochrome.blacksbbox.devtest` | `eb9e9f578812a4f25c6838c710ba94cdf93fd04d4dd72a499762451f5b3c1d1c` |
 | `A-probe-client.apk` | `org.litespace.probe.client` | `e57f1d9542bb9212bc1a64c5a4b56279c506de298100ed9a9df640af414eef6d` |
 | `B-probe-service.apk` | `org.litespace.probe.service` | `bf22c7abb6015b8133cec7d6b99712d1affd58017ae1e42157f90db4a21aeae8` |
 
@@ -27,7 +27,7 @@ v3 实测代码为 `a09b1874ccda01dc8ca246e12ac8d3762e00846a`，容器 SHA-256 �
 
 v4 实测代码为 `d18e06bb70dd5be534db3add87a4d7c577eeb398`，容器 SHA-256 为 `fb4e72ec318f492461fb556fe1fe7b9b07222d9bed2d9204c22029c2a42604ca`。保留数据更新后，B 的测试标记和计数均未改变。单次冷启动 1327 ms。
 
-v5 保留数据更新，容器和两个探针的摘要见上表。第一次冷启动 1300 ms，等待 40 秒以上后首次点 B 即打开，停止后确认 B 进程退出。首次自动输入时拼音键盘改写了标记，A 提示「请输入 12 位标记」，没有发起绑定，B 仍为 1。Windows 重新连接后核对安装包，第二次冷启动 1795 ms，从打开 B 开始重做 T2。两次启动间有连接中断，不计作新一轮 P0。
+v5 实测代码为 `bcccb11d226389a152417172e965bfc720850829`，容器 SHA-256 为 `82b0e05dc7d1f095a35cf1ad6f0502ae7686573997793d5b812f60bb7f5c5ed7`，两个探针的摘要见上表。保留数据更新后第一次冷启动 1300 ms，等待 40 秒以上后首次点 B 即打开，停止后确认 B 进程退出。首次自动输入时拼音键盘改写了标记，A 提示「请输入 12 位标记」，没有发起绑定，B 仍为 1。Windows 重新连接后核对安装包，第二次冷启动 1795 ms，从打开 B 开始重做 T2。两次启动间有连接中断，不计作新一轮 P0。
 
 **T2 复测范围**　保留已通过的 P0 和 T1 记录。User 0 已装两个探针，直接从 T2 继续。更新容器会重启相关进程，因此只通过 T2 不能单独验证旧进程能否看到新装的 B。T3 到 T4 在 User 1 实测了先查不到 B、再安装 B 的顺序。两个 A 的进程编号从 T3 缺失检查到 T5 测试结束保持不变。T5 只在 User 0 卸载了自建 B，没有清空空间。
 
@@ -47,11 +47,46 @@ v5 保留数据更新，容器和两个探针的摘要见上表。第一次冷�
 | T5 移除服务 | PJZ110，两个空间，v5 | 仅卸载 User 0 的测试 B，原计数 21。User 1 的 B 保留原标记及 10 次计数。User 0 的 A 两次均查无包、未解析、绑定被拒绝，动作 7 ms、显式 9 ms，目标为空，分发 0，最慢绑定 1 ms。User 1 计数未变。随后 User 1 各方式成功 5 次，最慢绑定 18 ms，计数从 10 增至 20。 | 通过 |
 | T6 重开 | PJZ110，两个空间，v5 | 只强行停止并重开 LiteSpace，冷启动 2092 ms，旧 A、B 进程均已退出。User 1 的标记和 20 次计数保留。User 0 两次均查无包、未解析、绑定被拒绝，动作 10 ms、显式 9 ms，目标为空，分发 0，最慢绑定 1 ms。B 进程未被拉起，User 1 的计数仍为 20。再从 User 1 两种方式各成功 5 次，最慢绑定 23 ms，计数增至 30，标记不变。 | 通过 |
 | T7 同名宿主 | Linux JVM，模拟宿主和空间解析器 | 首次缺失 B 时宿主收到 1 次绑定。修复后两种方式在有 B 时各提交 1 次本空间代理绑定，缺 B 时返回 0。四种组合的宿主同名服务绑定均为 0。另对 Android 16 的 `bindServiceInstance` 入口复测了上述组合，验证原连接解绑后代理记录释放。 | 本地通过 |
-| P1-B 商店 | PJZ110，User 0 与 User 1，v5 | 分别用「检查本空间的商店」查询各空间的包管理器。两个空间的商店、Google Play 服务、Google 服务框架均显示「本空间未安装」。目标服务均显示「密钥传输服务未解析到或未启用」。 | 已核实缺失，未通过商店验收 |
+| P1-B 导入前 | PJZ110，两个空间，v5 | 用「检查本空间的商店」分别查询。两个空间都没有商店、Google Play 服务或 Google 服务框架，均未解析到目标服务。 | 空白对照符合预期 |
+| P1-B 导入后 | PJZ110，两个空间，v5 | 仅向 User 0 导入商店。User 0 读到实际版本、证书及已启用的目标服务，User 1 仍无商店，也未解析到目标服务。两空间仍未安装 Google Play 服务和 Google 服务框架。 | 来源、安装和解析通过 |
+| P1-B 首次启动 | PJZ110，User 0，v5 | 同一次点击后，商店主进程显示登录页，后台进程约在第 5、14、18 秒出现三次不同进程号的致命异常，首个错误为 `ClassCastException`。 | 前台启动通过，后台运行失败 |
+| P1-B 进程修复 | Linux JVM，v6 | 旧代码在后台进程安装主进程的内容提供程序。修复后只安装分配给当前进程的组件及显式允许多进程的组件。 | 本地通过，待真机复测 |
 
-T5 和 T6 中，User 1 每轮均有 10 次本地包查询、10 次本地服务解析、10 次提交到本空间代理的绑定以及 10 次匹配分发。A 校验每次回复的随机数和标记，B 界面与本地计数一致。T6 先读取 User 1 保留的标记与计数，保持 B 未启动，再检查 User 0 缺失。最终 User 0 只有 A，User 1 保留 A 和 B。已移除本轮私有路由文件，手机回到 User 0 首页。
+T5 和 T6 中，User 1 每轮均有 10 次本地包查询、10 次本地服务解析、10 次提交到本空间代理的绑定以及 10 次匹配分发。A 校验每次回复的随机数和标记，B 界面与本地计数一致。T6 先读取 User 1 保留的标记与计数，保持 B 未启动，再检查 User 0 缺失。T6 结束时 User 0 只有 A，User 1 保留 A 和 B。已移除本轮私有路由文件，手机回到 User 0 首页。
 
 v5 的 Android 项目本地测试共 **204 项，失败、错误、跳过均为 0**。其中 Bcore 146 项，包括 2 项服务连接和界面生命周期测试、25 项服务路由与查询测试、1 项安装后启动测试、6 项商店来源和签名测试，app 51 项，探针 7 项。两探针 Android Lint 均无问题。服务测试初始 8 项中有 6 项失败，补足到 14 项后有 11 项失败。对错配进程分发另补了失败用例。商店相关的 5 项回归先失败后通过。新增测试直接使用服务代理和包管理代理，替换了 Android 宿主和 Binder 后端。用 Robolectric Android 16 框架包 `16-robolectric-13921718-2` 核对了系统绑定方法的参数和调用位置。探针的消息测试在 Robolectric API 35 同进程运行，不能代替 ARM64 手机上的 T1–T6。
+
+## P1-B 商店文件与验证范围
+
+**下载来源和签名分开核对。** 从 [APKPure 的商店下载页](https://apkpure.com/google-play-store-app/com.android.vending/download) 选择版本代码 `85292100` 的 APK。只核验这份文件。APKMirror 返回 HTTP 403，没有取得其样本。商店文件没有放入代码仓库、补丁或交付包。
+
+| 检查项 | 云端核验结果 |
+|---|---|
+| 文件 | 106,020,565 字节，SHA-256 为 `444e41ee8ef6ec8c55815087c51c28e516ea32f93d856f8bdd0025bb6fc36bc2` |
+| 身份 | `com.android.vending`，版本 `52.9.21-24 [0] [PR] 968642861`，版本代码 `85292100` |
+| 发行证书 | SHA-256 为 `f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83`。与 [Google Play 自有域名的关联声明](https://play.google.com/.well-known/assetlinks.json) 中 `com.android.vending` 对应的指纹逐字节匹配。 |
+| APK 签名 | Android SDK Build Tools 35.0.0 的 apksigner 默认验证通过，v2、v3 和 Source Stamp 均通过。另将验证范围限定到手机的 API 36，v3 通过，签名者 1 个，证书指纹一致。 |
+| 架构 | 最低 API 24，目标 API 37，含 ARM64 原生库。单 APK，清单中未见强制分包声明，含 `base` 和 `phonesky_data_loader` 合并模块，zipalign 的 16 KiB 检查通过。 |
+| 启动入口 | 清单内的 `com.android.vending.AssetBrowserActivity` 是已启用、已导出的启动别名，指向 `com.google.android.finsky.activities.MainActivity`。 |
+| 目标服务 | `com.google.android.finsky.securedatatransfer.antitamperservice.AntiTamperKeyTransferService` 声明了所需动作，导出为真，进程为 `:background`，没有显式禁用。当前空间运行时状态另行验收。 |
+
+Google 的[商店帮助](https://support.google.com/googleplay/answer/190860?hl=zh-Hans)介绍了支持设备上的预装途径。[GMS 说明](https://www.android.com/gms/)单独描述了 GMS 许可。证书匹配可核实签名身份，不能据此推断 Google 授权第三方分发、该设备获得认证或游戏授权会成功。未从模拟器镜像、系统商店或 OurPlay 提取任何组件。
+
+### v5 真机首次启动
+
+用系统文件选择器将 `下载/LiteSpace-P1/Play-85292100.apk` 只导入 User 0。下载文件和容器私有目录 `blackbox/data/app/com.android.vending/base.apk` 的 SHA-256 均与上表一致，退出商店后再次核对无变化。空间内显示的版本和证书也与上表一致。
+
+从 User 0 点一次商店图标。约 7 秒时前台为 `UnauthenticatedMainActivity`，能看到 Google Play 的「登录」按钮。窗口对应 LiteSpace 代理，进程属于 LiteSpace 的 UID。约 52 秒时仍为同一前台进程，随后按返回键回到 User 0。没有点击登录。
+
+仅检查这次启动后 LiteSpace UID 的错误类别。三个 `com.android.vending:background` 进程先后崩溃，每个进程各有两个线程报告类型转换错误。首个为 `SecurityHubContentProvider` 中的 `ClassCastException: Cannot cast ssb to atjh`，另一个为 `CachedPackageContentProvider` 中的 `Cannot cast ssb to aucv`。目标服务也声明在这个后台进程内。本轮只查服务归属，没有证据表明服务执行过或触发了崩溃。
+
+两个出错的内容提供程序（ContentProvider）均未声明独立进程或多进程。v5 的 `BActivityThread.installProviders` 在提供程序的进程名等于应用包名时，允许它随任意子进程初始化。该条件可以解释主进程组件为何会在后台运行。另观察到 Google API 的 `SERVICE_MISSING`，它与两空间都未装 Google Play 服务相符，不能单凭这一项断言崩溃由缺少完整 GMS 引起。
+
+### v6 修复范围
+
+新增 `ProviderProcessTest`，用自建包名和三个不同配置的组件调用容器的实际加载逻辑。旧代码触发一次不应发生的主进程组件安装。删除两个加载分支中按包名放行的条件后，回归测试通过。测试同时确认后台专用和明确允许多进程的组件仍各安装一次。未修改商店、签名或服务实现。
+
+v6 已编译。Android 项目测试共 **205 项，失败、错误、跳过均为 0**，其中 Bcore 147 项、app 51 项、探针 7 项。两个探针 Lint 均无问题。上述回归只证明容器修复了进程选择，手机上仍为 v5。复测需要保留数据更新同签名 LiteSpace，重新核对两个空间，用同一份商店文件在 User 0 打开一次，检查后台进程是否实际启动、是否仍有上述崩溃。只看到登录页不能判定后台正常。
 
 ## T2 排查与本地回归
 
@@ -78,15 +113,15 @@ v5.1 将 T5 的记录、确认数据可删除、手动卸载、复查分开，T6
 - 只有容器安装到手机系统。A 和 B 不申请系统运行时权限或网络权限。B 的清单给测试服务设置了签名级权限，A 声明使用这一权限。只用自建探针验证消息。标记和随机数不写进路由日志。自动冻结和 VPN 默认关闭，测试包没有 VPN 服务。没有新增广告、推荐或账号系统，静态检查没有发现常见广告 SDK。日用界面和网络运行情况仍待真机验收。
 - 已覆盖的来宾服务绑定路径使用调用进程的空间。查无服务、代理为空、空间或组件不符、解析异常时停止，不转发原请求。Android 自身、列入允许范围的 WebView 和输入法仍走平台。此轮使用可信探针验证路由，不提供对任意不可信应用的系统级安全隔离保证。
 - 上游 `GmsCore.installGApps` 曾从系统包名导入。测试版关闭批量导入和 Google 组件的系统克隆。已去掉 `IPackageManagerProxy` 固定商店版本 `33.8.16-21 / 83381621`、默认 Play 安装器和宿主证书回退。文件导入不借用宿主分包。菜单“检查本空间的商店”只读本空间安装记录、独立文件路径、版本、实际 APK 证书 SHA-256 和目标解析结果。摘要本身不能证明渠道可靠。
-- **来源**　尚无经授权且可核验的独立商店安装文件。两个空间内的 `com.android.vending`、`com.google.android.gms` 和 `com.google.android.gsf` 均无安装记录，因此没有可报告的安装版本或实际签名。未使用宿主 microG、FakeStore 或 OurPlay 作为来源。
-- **启动**　没有可启动的空间内商店，未执行启动测试。没有向专有服务发送请求，未测试购买、账号或游戏授权。
-- **解析**　User 0 和 User 1 分别查询 `com.android.vending` 的 `com.android.vending.securedatatransfer.IAntiTamperKeyTransferService`，均未得到可用服务。该结果只描述当前空缺的组件，不能据此判断装入合规商店后是否可用，也不能断定必须引入完整 GMS。
-- **下一步**　先核实允许用于本机测试的独立商店来源，用可信参考核对其 APK 版本、签名和分包。在空间内验证实际安装记录、商店启动、目标服务启用状态及同空间解析归属。无法核实来源时暂停接入，确认必须使用完整原版 GMS 时先记录原因并暂停。通过后才能进入 P2。P2 分包与图形、P3 原签名国际服 `com.elementagames.silverpalace.google`、P4 真实更新保留数据与 OurPlay 对照均未执行。先前的 `KeyImportException` 仍未验证是否解决。
+- **来源**　经用户许可，在 User 0 测试了上表中的 APKPure 单文件样本。未从系统 microG、FakeStore 或 OurPlay 导入组件。两个空间都没有安装 `com.google.android.gms` 或 `com.google.android.gsf`。
+- **启动**　v5 能进入商店登录页，后台进程崩溃。未登录、未测试购买，未向专有服务发起绑定或构造测试请求。
+- **解析**　按包名 `com.android.vending` 和动作 `com.android.vending.securedatatransfer.IAntiTamperKeyTransferService` 查询各自空间的包管理器。User 0 返回上表的目标组件，包名匹配、应用和服务均启用、服务已导出。User 1 仍显示「本空间未安装」和「密钥传输服务未解析到或未启用」。这次检查仅覆盖服务解析，未检验服务能否正常响应。
+- **下一步**　先验证后台进程能否按清单正确加载组件。没有证据证明必须安装完整 GMS，若确认必须引入，先记录原因并暂停。P2 分包与图形、P3 原签名国际服 `com.elementagames.silverpalace.google`、P4 真实更新保留数据与 OurPlay 对照均未执行。先前的 `KeyImportException` 仍未验证是否解决。
 - **回退**　强行停止 LiteSpace，继续使用原有 OurPlay。不要动系统商店或系统分区。回退开发改动仅在开发分支进行。确认测试包内没有未同步的唯一数据后再考虑卸载。
 
 ## 复现
 
-解压后，Linux 可执行 `sha256sum -c SHA256SUMS.txt`。Windows PowerShell 可执行 `Get-FileHash -Algorithm SHA256 *.apk` 与上表核对。文件摘要仅对应本次交付。v5 已编译并执行单测和探针 Lint。与 v4 相比，只有容器 APK 的摘要改变，签名证书、打包清单、ARM64 原生库、图库占位 APK 和两个探针均一致。
+解压后，Linux 可执行 `sha256sum -c SHA256SUMS.txt`。Windows PowerShell 可执行 `Get-FileHash -Algorithm SHA256 *.apk` 与开头的交付文件表核对。与 v5 相比，只有容器 APK 的摘要改变，签名证书、打包清单、ARM64 原生库、图库占位 APK 和两个探针均一致。
 
 使用上游基线 `ef0b30d8d7291b152ac35b1c46915927ead294c8` 和干净工作区时，在仓库根目录应用补丁。已有开发分支的工作区跳过这段。路径请指向解压后的交付目录。
 
