@@ -1,0 +1,4 @@
+<resources>
+    <string name="split_status">Chinese resource split unavailable</string>
+    <string name="status" translatable="false">LiteSpace   /   ARM64   /   v%1$d\n%2$s\n\n%3$s\n\n触摸 %4$d 次    ·    恢复 %5$d 次\n轻触屏幕切换颜色</string>
+</resources>

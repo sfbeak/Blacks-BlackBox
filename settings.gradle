@@ -48,4 +48,4 @@ include(":black-reflection")
 include(":compiler")
 include ':Bcore'
 
-include ':probe-client', ':probe-service'
+include ':probe-client', ':probe-service', ':probe-graphics'
