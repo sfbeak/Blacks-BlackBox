@@ -179,3 +179,12 @@ class UsbTest(unittest.TestCase):
         with self.assertRaisesRegex(usb.Stop, "package.*missing.*绑定 1.*分发 1"):
             usb.run("0", "T2", [])
         self.assertIn("10 次响应均正确", observed.call_args.args[0])
+
+    @patch("fedora_usb.observed", side_effect=[True, True, True, False])
+    @patch("fedora_usb.shell")
+    def test_t2_no_request_after_input_error_stops_before_count_check(self, shell, observed):
+        shell.side_effect = ["", "begin\nstage=launch space=0 result=ready", "", "begin"]
+        with self.assertRaisesRegex(usb.Stop, "没有.*请求.*12 位标记"):
+            usb.run("0", "T2", [])
+        self.assertIn("英文", observed.call_args.args[0])
+        self.assertEqual(4, observed.call_count)

@@ -209,12 +209,15 @@ def run(user, start, report):
         with route_round(user) as lines:
             print(f"\n回到 LiteSpace，确认顶部是 User {space}，点开「A · 绑定验证」。")
             if present:
-                ok = observed(f"输入 User {space} 的 B 显示的 12 位标记。\n"
+                ok = observed(f"用英文键盘输入 User {space} 的 B 显示的 12 位标记。只应有数字和字母 a 到 f。\n"
+                              "如果提示「请输入 12 位标记」，清空输入框，切到英文后重新输入。\n"
                               "点一次「核验同空间响应 · 各 5 次」。看到「10 次响应均正确。」才输入 y。\n"
                               "如果停在第 1 行或显示其他错误，输入 n。请保留那一行，不要再点。")
             else:
                 ok = observed("不用填任何内容。点一次「检查 B 缺失 · 各 1 次」。\n"
                               "等到显示「两次均不可用，请核对路由。」这就是本步想看到的结果。")
+        if present and not lines:
+            raise Stop("本轮没有记录到 A 的请求，无法判断去向。若提示「请输入 12 位标记」，请核对英文输入。")
         summary = check_routes("\n".join(lines), space, present)
         if not ok:
             raise Stop("手机结果未确认，不能通过。路由记录为 " + summary)

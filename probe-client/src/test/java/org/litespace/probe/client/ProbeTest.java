@@ -112,6 +112,16 @@ public class ProbeTest {
         assertEquals(2, client.unbinds);
     }
 
+    @Test public void convertedMarkerDoesNotBindAndCanBeCorrected() {
+        String marker = installB();
+        assertEquals("", run("中文输入法456", 1));
+        assertNotNull(((EditText) controls.getChildAt(2)).getError());
+        assertEquals(0, client.actions + client.explicit);
+        assertEquals(0, state.getInt("received", 0));
+        assertTrue(run(marker, 4).contains("10 次响应均正确"));
+        assertEquals(10, state.getInt("received", 0));
+    }
+
     @Test public void validReplyWithMissingPackageStopsAfterOneAttempt() {
         String marker = installB();
         shadowOf(client.getPackageManager()).removePackage(B);
