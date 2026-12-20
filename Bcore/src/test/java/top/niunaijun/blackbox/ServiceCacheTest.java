@@ -41,6 +41,8 @@ public class ServiceCacheTest {
             var events = callbacks.getValue();
             Activity a = mock(Activity.class);
             Activity b = mock(Activity.class);
+            events.onActivityPreCreated(a, null);
+            verify(resolver).acquireUnstableContentProviderClient("container.SystemCallProvider");
             events.onActivityStarted(a);
             events.onActivityStarted(b);
             events.onActivityStopped(a);

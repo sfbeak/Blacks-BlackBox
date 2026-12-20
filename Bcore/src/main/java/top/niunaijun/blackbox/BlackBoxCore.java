@@ -974,26 +974,40 @@ public class BlackBoxCore extends ClientConfiguration {
             private int started;
             private ContentProviderClient server;
 
-            @Override public void onActivityStarted(Activity activity) {
-                started++;
+            private void connect() {
                 if (server == null) {
                     server = getContext().getContentResolver()
                             .acquireUnstableContentProviderClient(ProxyManifest.getBindProvider());
                 }
             }
 
-            @Override public void onActivityStopped(Activity activity) {
-                if (--started == 0 && server != null) {
+            private void releaseIfIdle() {
+                if (started == 0 && server != null) {
                     server.release();
                     server = null;
                 }
+            }
+
+            @Override public void onActivityPreCreated(Activity activity, Bundle state) {
+                // MainActivity opens the user during onCreate, before onStart runs.
+                connect();
+            }
+
+            @Override public void onActivityStarted(Activity activity) {
+                started++;
+                connect();
+            }
+
+            @Override public void onActivityStopped(Activity activity) {
+                started--;
+                releaseIfIdle();
             }
 
             @Override public void onActivityCreated(Activity activity, Bundle state) {}
             @Override public void onActivityResumed(Activity activity) {}
             @Override public void onActivityPaused(Activity activity) {}
             @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
-            @Override public void onActivityDestroyed(Activity activity) {}
+            @Override public void onActivityDestroyed(Activity activity) { releaseIfIdle(); }
         });
     }
 
