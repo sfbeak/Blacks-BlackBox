@@ -2,12 +2,31 @@
 
 **PJZ110 已完成 T4。** 两个空间都有 A 和 B。User 0 的 B 累计 21 次，User 1 的 B 累计 10 次。无需重装。下一步 T5 只在确认可以删除 User 0 的 B 及其测试记录后进行。
 
+## 从 T5 继续
+
+使用 `LiteSpace-USB-v5.1.zip`，三个 APK 和 v5 相同。电脑已通过 USB 连接并有其他人远程核验时，不要同时运行本地脚本。自行核验时，在压缩包所在目录打开终端。Windows 已装 Python 3 并能运行 `adb` 时用下面这一行。
+
+```cmd
+py -3 LiteSpace-USB-v5.1.zip T5
+```
+
+Fedora 在压缩包所在目录执行 `python3 LiteSpace-USB-v5.1.zip T5`。等电脑显示「开始 T5」，每完成一行就回电脑输入一次 `y` 并按回车。任何一步不符合预期都输入 `n` 停止。
+
+| 步骤 | 手机上怎么做 | 输入 y 的条件 |
+|---|---|---|
+| 1 | 打开 User 1 的 B，记下标记和累计次数。 | 两项都记下了。 |
+| 2 | 返回 LiteSpace，切到 User 0，先不要点 B。 | 确认 User 0 的 B 只有可丢弃的测试数据。想保留就输入 `n`。 |
+| 3 | 只在 User 0 长按「B · 空间服务」，点「卸载应用」→「确定」。 | User 0 只剩 A。 |
+| 4 | 切到 User 1，打开 B。 | 标记和次数都与第 1 步相同。 |
+
+接着按电脑提示先在 User 0 检查 B 缺失，再到 User 1 核验 10 次响应。进入 T6 后，重新记下 User 1 的标记与累计次数，电脑重开 LiteSpace 后再次核对。不要再卸载任何应用。
+
 ## 需要复测 T2 时
 
-**保留 LiteSpace、A 和 B。** 手机用 USB 接上 Fedora，保持解锁。在电脑下载 `LiteSpace-Fedora-USB-v5.zip`，无需解压。在终端复制下面一行，按回车。行尾有 `T2`。
+**只在 User 0 已有 A 和 B 时复测 T2。** 手机用 USB 接上 Fedora，保持解锁。在电脑下载 `LiteSpace-USB-v5.1.zip`，无需解压。在终端复制下面一行，按回车。行尾有 `T2`。
 
 ```sh
-python3 "$(xdg-user-dir DOWNLOAD)/LiteSpace-Fedora-USB-v5.zip" T2
+python3 "$(xdg-user-dir DOWNLOAD)/LiteSpace-USB-v5.1.zip" T2
 ```
 
 电脑会检查旧版并保留数据更新 LiteSpace。等电脑显示「开始 T2」。按下面的顺序操作，每做完一行，才回电脑输入一次 `y` 并按回车。
