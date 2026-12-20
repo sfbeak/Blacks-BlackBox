@@ -32,6 +32,7 @@ import black.android.app.BRActivityManagerNative;
 import black.android.app.BRIActivityManager;
 import black.com.android.internal.BRRstyleable;
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.core.system.BProcessManagerService;
 import top.niunaijun.blackbox.core.system.ProcessRecord;
 import top.niunaijun.blackbox.core.system.pm.BPackageManagerService;
@@ -76,6 +77,21 @@ public class ActivityStack {
 
     public ActivityStack() {
         mAms = (ActivityManager) BlackBoxCore.getContext().getSystemService(Context.ACTIVITY_SERVICE);
+    }
+
+    static boolean bringTaskToFront(ActivityManager manager, int taskId) {
+        if (!BuildConfig.LITESPACE) {
+            manager.moveTaskToFront(taskId, 0);
+            return true;
+        }
+        for (ActivityManager.AppTask task : manager.getAppTasks()) {
+            ActivityManager.RecentTaskInfo info = task.getTaskInfo();
+            if (info != null && info.id == taskId) {
+                task.moveToFront();
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean containsFlag(Intent intent, int flag) {
@@ -167,7 +183,7 @@ public class ActivityStack {
             return startActivityInNewTaskLocked(userId, intent, activityInfo, resultTo, launchModeFlags);
         }
         
-        mAms.moveTaskToFront(taskRecord.id, 0);
+        if (!bringTaskToFront(mAms, taskRecord.id)) return -1;
 
         boolean notStartToFront = false;
         if (clearTop || singleTop || clearTask) {
