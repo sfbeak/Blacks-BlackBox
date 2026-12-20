@@ -270,14 +270,19 @@ def run(user, start, report):
                 confirm(f"切到 User {1 - space}，打开 B，确认这个空间的累计次数没变。")
                 report[-1] += f"，已确认 User{1 - space} 的 B 次数不变"
         else:
+            confirm("先到 LiteSpace 的 User 1，打开 B。记下标记和累计次数。\n"
+                    "这一步只看数字，先不要动其他应用。")
             if step == "T5":
-                confirm("确认 B 只有测试数据后，回到 LiteSpace 的 User 0。\n"
-                        "仅在 User 0 长按 B →「卸载应用」→「确定」。看到 User 0 只剩 A。\n"
-                        "切到 User 1，打开 B，记住标记和累计次数。保留 User 1 的 B。")
+                confirm("返回 LiteSpace，切到 User 0。先不要点 B。\n"
+                        "下一步会删除 User 0 的测试 B 和它的标记、计数。\n"
+                        "确认只有可删除的测试数据才输入 y。不确定就输入 n。")
+                confirm("看清顶部是 User 0。长按「B · 空间服务」→「卸载应用」→「确定」。\n"
+                        "看到 User 0 只剩 A 后输入 y。保留 LiteSpace 和 User 1 的 B。")
             else:
                 cold_start(user)
-                confirm("手机上已重新打开 LiteSpace。切到 User 1，打开 B。\n"
-                        "确认标记和刚才相同，记住累计次数。无需再卸载任何应用。")
+                print("已重新打开 LiteSpace。不用卸载任何应用。")
+            confirm("切到 User 1，打开 B。核对标记和累计次数。\n"
+                    "两项都和刚才一样才输入 y。有变化就输入 n。")
             probe(0, False)
             probe(1, True)
     print("这一轮结束。请把下面的摘要发回来。先不用装商店或游戏。")

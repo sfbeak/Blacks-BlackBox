@@ -188,3 +188,40 @@ class UsbTest(unittest.TestCase):
             usb.run("0", "T2", [])
         self.assertIn("英文", observed.call_args.args[0])
         self.assertEqual(4, observed.call_count)
+
+    @patch("fedora_usb.observed", side_effect=[True, False])
+    @patch("fedora_usb.shell")
+    def test_t5_can_stop_before_uninstall_instructions(self, shell, observed):
+        with self.assertRaises(usb.Stop):
+            usb.run("0", "T5", [])
+        before, consent = [c.args[0] for c in observed.call_args_list]
+        self.assertIn("User 1", before)
+        self.assertIn("累计", before)
+        self.assertIn("User 0", consent)
+        self.assertNotIn("卸载应用", before + consent)
+        shell.assert_not_called()
+
+    @patch("fedora_usb.observed", side_effect=[True, True, True, False])
+    @patch("fedora_usb.shell")
+    def test_t5_other_space_change_stops_before_any_bind(self, shell, observed):
+        with self.assertRaises(usb.Stop):
+            usb.run("0", "T5", [])
+        uninstall, after = [c.args[0] for c in observed.call_args_list[-2:]]
+        self.assertIn("User 0", uninstall)
+        self.assertIn("卸载应用", uninstall)
+        self.assertIn("User 1", after)
+        self.assertIn("标记和累计次数", after)
+        shell.assert_not_called()
+
+    @patch("fedora_usb.observed", side_effect=[True, False])
+    @patch("fedora_usb.cold_start")
+    @patch("fedora_usb.shell")
+    def test_t6_checks_retained_state_before_testing_routes(self, shell, cold_start, observed):
+        with self.assertRaises(usb.Stop):
+            usb.run("0", "T6", [])
+        before, after = [c.args[0] for c in observed.call_args_list]
+        for prompt in (before, after):
+            self.assertIn("User 1", prompt)
+            self.assertIn("标记和累计次数", prompt)
+        cold_start.assert_called_once_with("0")
+        shell.assert_not_called()
