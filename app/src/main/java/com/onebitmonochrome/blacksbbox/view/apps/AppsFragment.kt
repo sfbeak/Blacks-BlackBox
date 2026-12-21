@@ -400,7 +400,7 @@ class AppsFragment : Fragment() {
                             it.menu.removeItem(R.id.app_freeze_options)
                         }
 
-                        val isSamsungHealth = data.packageName == "com.sec.android.app.shealth"
+                        val isSamsungHealth = !BuildConfig.LITESPACE && data.packageName == "com.sec.android.app.shealth"
                         if (!isSamsungHealth) {
                             it.menu.removeItem(R.id.app_shealth_login_fallback)
                         } else {

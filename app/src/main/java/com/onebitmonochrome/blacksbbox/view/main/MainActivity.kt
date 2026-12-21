@@ -718,6 +718,11 @@ class MainActivity : LoadingActivity() {
 
     private fun updateFreezeFabState() {
         val enabled = AppFreezeManager.isGlobalAutoFreezeEnabled()
+        // Keep the switch available for anyone who enabled freezing in an earlier build.
+        if (BuildConfig.LITESPACE && !enabled) {
+            viewBinding.freezeFab.visibility = android.view.View.GONE
+            return
+        }
         viewBinding.freezeFab.setImageResource(
                 if (enabled) R.drawable.ic_snowflake else R.drawable.ic_snowflake_off
         )
