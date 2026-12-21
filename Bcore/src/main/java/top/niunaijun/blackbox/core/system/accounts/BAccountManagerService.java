@@ -57,6 +57,7 @@ import java.util.Objects;
 import black.com.android.internal.BRRstyleable;
 import black.com.android.internal.RstyleableStatic;
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.core.env.BEnvironment;
 import top.niunaijun.blackbox.core.system.BProcessManagerService;
 import top.niunaijun.blackbox.core.system.ISystemService;
@@ -171,29 +172,28 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
         }
     }
 
+    private BUserAccounts authenticatorAccounts(Account account, int userId) {
+        if (BuildConfig.LITESPACE) {
+            String caller = getCallingPackageName(userId);
+            AuthenticatorInfo owner = getAuthenticators(userId).get(account.type);
+            if (owner == null || !caller.equals(owner.serviceInfo.packageName)) {
+                throw new SecurityException("Account operation requires its authenticator");
+            }
+        }
+        return getUserAccounts(userId);
+    }
+
     @Override
     public String getPassword(Account account, int userId) throws RemoteException {
-        if (Log.isLoggable(TAG, Log.VERBOSE)) {
-            Log.v(TAG, "getPassword: " + account
-                    + ", caller's uid " + Binder.getCallingUid()
-                    + ", pid " + Binder.getCallingPid());
-        }
         if (account == null) throw new IllegalArgumentException("account is null");
-        BUserAccounts accounts = getUserAccounts(userId);
-        return readPasswordInternal(accounts, account);
+        return readPasswordInternal(authenticatorAccounts(account, userId), account);
     }
 
     @Override
     public String getUserData(Account account, String key, int userId) throws RemoteException {
-        if (Log.isLoggable(TAG, Log.VERBOSE)) {
-            String msg = String.format("getUserData( account: %s, key: %s, callerUid: %s, pid: %s",
-                    account, key, Binder.getCallingUid(), Binder.getCallingPid());
-            Log.v(TAG, msg);
-        }
         Objects.requireNonNull(account, "account cannot be null");
         Objects.requireNonNull(key, "key cannot be null");
-        BUserAccounts accounts = getUserAccounts(userId);
-        return readUserDataInternal(accounts, account, key);
+        return readUserDataInternal(authenticatorAccounts(account, userId), account, key);
     }
 
     @Override
@@ -258,7 +258,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
         if (response == null) throw new IllegalArgumentException("response is null");
         if (accountType == null) throw new IllegalArgumentException("accountType is null");
 
-        String opPackageName = getCallingPackageName();
+        String opPackageName = getCallingPackageName(userId);
 
         BUserAccounts userAccounts = getUserAccounts(userId);
         if (BzArrayUtils.isEmpty(features)) {
@@ -319,7 +319,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
         if (response == null) throw new IllegalArgumentException("response is null");
         if (type == null) throw new IllegalArgumentException("accountType is null");
 
-        String opPackageName = getCallingPackageName();
+        String opPackageName = getCallingPackageName(userId);
         
         BUserAccounts userAccounts = getUserAccounts(userId);
         if (features == null || features.length == 0) {
@@ -368,8 +368,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
             Log.e(TAG, "account is null");
             return false;
         }
-        BUserAccounts accounts = getUserAccounts(userId);
-        return removeAccountInternal(accounts, account);
+        return removeAccountInternal(authenticatorAccounts(account, userId), account);
     }
 
     @Override
@@ -461,7 +460,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
     public String peekAuthToken(Account account, String authTokenType, int userId) throws RemoteException {
         Objects.requireNonNull(account, "account cannot be null");
         Objects.requireNonNull(authTokenType, "authTokenType cannot be null");
-        BUserAccounts accounts = getUserAccounts(userId);
+        BUserAccounts accounts = authenticatorAccounts(account, userId);
         if (accounts == null)
             return null;
         synchronized (accounts.lock) {
@@ -474,7 +473,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
         Objects.requireNonNull(account, "account cannot be null");
         Objects.requireNonNull(authTokenType, "authTokenType cannot be null");
 
-        BUserAccounts accounts = getUserAccounts(userId);
+        BUserAccounts accounts = authenticatorAccounts(account, userId);
         if (accounts == null)
             return;
         synchronized (accounts.lock) {
@@ -503,7 +502,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
     @Override
     public void setPassword(Account account, String password, int userId) throws RemoteException {
         Objects.requireNonNull(account, "account cannot be null");
-        BUserAccounts accounts = getUserAccounts(userId);
+        BUserAccounts accounts = authenticatorAccounts(account, userId);
         if (accounts == null)
             return;
         synchronized (accounts.lock) {
@@ -551,7 +550,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
         if (key == null) throw new IllegalArgumentException("key is null");
         if (account == null) throw new IllegalArgumentException("account is null");
 
-        BUserAccounts accounts = getUserAccounts(userId);
+        BUserAccounts accounts = authenticatorAccounts(account, userId);
         if (accounts == null)
             return;
         synchronized (accounts.lock) {
@@ -1028,7 +1027,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
                                                       Bundle extras, Map packageToVisibility, int userId) {
         
         
-        BUserAccounts accounts = getUserAccounts(userId);
+        BUserAccounts accounts = authenticatorAccounts(account, userId);
         return addAccountInternal(accounts, account, password, extras,
                 (Map<String, Integer>) packageToVisibility);
     }
@@ -2076,9 +2075,13 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
         }
     }
 
-    private String getCallingPackageName() {
+    private String getCallingPackageName(int userId) {
         int callingPid = Binder.getCallingPid();
         ProcessRecord processByPid = BProcessManagerService.get().findProcessByPid(callingPid);
+        if (BuildConfig.LITESPACE && (processByPid == null || processByPid.userId != userId
+                || userId < 0 || processByPid.uid != Binder.getCallingUid())) {
+            throw new SecurityException("Unknown account caller or wrong space");
+        }
         if (processByPid == null)
             throw new IllegalArgumentException("ProcessRecord is null, PID: " + callingPid);
         return processByPid.getPackageName();

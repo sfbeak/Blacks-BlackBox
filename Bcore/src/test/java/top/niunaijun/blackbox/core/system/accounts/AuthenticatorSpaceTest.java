@@ -1,13 +1,17 @@
 package top.niunaijun.blackbox.core.system.accounts;
 
+import android.accounts.Account;
 import android.accounts.AccountManager;
+import android.accounts.AuthenticatorDescription;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.content.res.XmlResourceParser;
+import android.os.Binder;
 import android.os.Parcel;
 
 import org.junit.Rule;
@@ -19,15 +23,75 @@ import java.util.List;
 
 import black.com.android.internal.BRRstyleable;
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
+import top.niunaijun.blackbox.core.system.BProcessManagerService;
+import top.niunaijun.blackbox.core.system.ProcessRecord;
 import top.niunaijun.blackbox.core.system.pm.BPackageManagerService;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.Mockito.*;
 
 public class AuthenticatorSpaceTest {
     @Rule public final TemporaryFolder storage = new TemporaryFolder();
 
     @Test public void authenticatorOnlyAppearsWhereInstalled() throws Exception {
+        withAuthenticator((service, packages) -> {
+            assertEquals(1, service.getAuthenticatorTypes(0).length);
+            assertEquals(0, service.getAuthenticatorTypes(1).length);
+            assertEquals(0, service.getAuthenticatorTypes(-1).length);
+            when(packages.queryIntentServices(any(), eq(PackageManager.GET_META_DATA), eq(0)))
+                    .thenReturn(List.of());
+            assertEquals(0, service.getAuthenticatorTypes(0).length);
+            verify(packages, never()).queryIntentServices(any(), anyInt(), eq(-1));
+        });
+    }
+
+    @Test public void onlySameSpaceAuthenticatorCanManagePrivateFields() throws Exception {
+        org.junit.Assume.assumeTrue(BuildConfig.LITESPACE);
+        withAuthenticator((service, packages) -> {
+            Account account = mock(Account.class);
+            Account.class.getField("type").set(account, "example.account");
+            BAccount saved = service.getUserAccounts(0).addAccount(account);
+            saved.password = "test-only";
+            saved.accountUserData.put("field", "sample");
+            saved.authTokens.put("scope", "dummy");
+            try (var processes = mockStatic(BProcessManagerService.class)) {
+                BProcessManagerService manager = mock(BProcessManagerService.class);
+                processes.when(BProcessManagerService::get).thenReturn(manager);
+                ProcessRecord caller = new ProcessRecord(new ApplicationInfo(), "test");
+                caller.uid = Binder.getCallingUid();
+                caller.info.packageName = "org.example.other";
+                when(manager.findProcessByPid(Binder.getCallingPid())).thenReturn(caller);
+                assertThrows(SecurityException.class, () -> service.getPassword(account, 0));
+                assertThrows(SecurityException.class, () -> service.getUserData(account, "field", 0));
+                assertThrows(SecurityException.class, () -> service.peekAuthToken(account, "scope", 0));
+                assertThrows(SecurityException.class, () -> service.clearPassword(account, 0));
+                assertThrows(SecurityException.class, () -> service.setUserData(account, "field", "", 0));
+                assertThrows(SecurityException.class, () -> service.setAuthToken(account, "scope", "", 0));
+                assertThrows(SecurityException.class, () -> service.removeAccountExplicitly(account, 0));
+                assertThrows(SecurityException.class, () -> service.addAccountExplicitly(account, "", null, 0));
+                caller.info.packageName = "org.example.auth";
+                assertEquals("test-only", service.getPassword(account, 0));
+                assertEquals("sample", service.getUserData(account, "field", 0));
+                assertEquals("dummy", service.peekAuthToken(account, "scope", 0));
+                caller.userId = 1;
+                assertThrows(SecurityException.class, () -> service.getPassword(account, 0));
+                assertThrows(SecurityException.class, () -> service.getPassword(account, 1));
+                caller.userId = 0;
+                caller.uid++;
+                assertThrows(SecurityException.class, () -> service.getPassword(account, 0));
+                when(manager.findProcessByPid(anyInt())).thenReturn(null);
+                assertThrows(SecurityException.class, () -> service.getPassword(account, 0));
+            }
+        });
+    }
+
+    private interface Scenario {
+        void run(BAccountManagerService service, BPackageManagerService packages) throws Exception;
+    }
+
+    private void withAuthenticator(Scenario scenario) throws Exception {
         try (var core = mockStatic(BlackBoxCore.class)) {
             Context context = mock(Context.class);
             when(context.getCacheDir()).thenReturn(storage.newFolder());
@@ -35,6 +99,9 @@ public class AuthenticatorSpaceTest {
             try (var parcels = mockStatic(Parcel.class, RETURNS_MOCKS);
                  var pm = mockStatic(BPackageManagerService.class);
                  var attrs = mockStatic(BRRstyleable.class, RETURNS_DEEP_STUBS);
+                 // The JVM Android stubs do not initialize the public final type fields.
+                 var descriptions = mockConstruction(AuthenticatorDescription.class, (desc, init) ->
+                         AuthenticatorDescription.class.getField("type").set(desc, init.arguments().get(0)));
                  var parser = mockConstruction(RegisteredServicesParser.class, (reader, ignored) -> {
                      XmlResourceParser xml = mock(XmlResourceParser.class);
                      when(xml.next()).thenReturn(XmlPullParser.START_TAG);
@@ -55,13 +122,7 @@ public class AuthenticatorSpaceTest {
                         .thenAnswer(call -> (int) call.getArgument(2) == 1 ? List.of() : List.of(provider));
                 BAccountManagerService service = new BAccountManagerService();
                 service.systemReady();
-                assertEquals(1, service.getAuthenticatorTypes(0).length);
-                assertEquals(0, service.getAuthenticatorTypes(1).length);
-                assertEquals(0, service.getAuthenticatorTypes(-1).length);
-                when(packages.queryIntentServices(any(), eq(PackageManager.GET_META_DATA), eq(0)))
-                        .thenReturn(List.of());
-                assertEquals(0, service.getAuthenticatorTypes(0).length);
-                verify(packages, never()).queryIntentServices(any(), anyInt(), eq(-1));
+                scenario.run(service, packages);
             }
         }
     }
