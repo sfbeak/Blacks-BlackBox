@@ -222,6 +222,10 @@ public class AppServiceDispatcher {
         AppConfig process = BActivityThread.getAppConfig();
         boolean matches = process != null && process.userId == proxyServiceRecord.mUserId
                 && serviceInfo.packageName.equals(process.packageName);
+        if (binding) {
+            ProbeRoutes.component(serviceInfo.packageName, "dispatch", process == null ? -1 : process.userId,
+                    matches ? "matched" : "rejected");
+        }
         if (binding && ProbeRoutes.tracks(serviceInfo.packageName)) {
             ProbeRoutes.record("stage=dispatch space=" + (process == null ? -1 : process.userId)
                     + " result=" + (matches ? "matched" : "rejected"));

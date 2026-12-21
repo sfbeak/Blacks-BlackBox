@@ -239,6 +239,23 @@ public class ServiceIsolationTest {
         assertEquals(0, file.length());
     }
 
+    @Test public void optInGoogleRoundRecordsOnlySpaceAndOutcome() throws Throwable {
+        File probe = routeFile();
+        File file = new File(cache.getRoot(), "litespace-components.txt");
+        t7MissingServiceDoesNotBindHost();
+        assertFalse(file.exists());
+        assertTrue(file.createNewFile());
+        when(request.getPackage()).thenReturn("org.example.unrelated");
+        t7MissingServiceDoesNotBindHost();
+        missingGoogleServicesAreNotForwarded();
+        assertEquals(java.util.List.of(
+                "stage=bind space=1 component=store result=unavailable",
+                "stage=bind space=1 component=services result=unavailable",
+                "stage=bind space=1 component=framework result=unavailable"
+        ), Files.readAllLines(file.toPath()));
+        assertFalse(probe.exists());
+    }
+
     @Test public void capturesRejectedDispatchAsWellAsSubmittedBinding() throws Throwable {
         File file = routeFile();
         assertTrue(file.createNewFile());

@@ -516,6 +516,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             result = "routing_error";
             return 0;
         } finally {
+            ProbeRoutes.component(target, "bind", userId, result);
             if (ProbeRoutes.tracks(target)) {
                 ProbeRoutes.record("stage=bind space=" + userId
                         + " mode=" + (explicit ? "explicit" : "action") + " target=" + route

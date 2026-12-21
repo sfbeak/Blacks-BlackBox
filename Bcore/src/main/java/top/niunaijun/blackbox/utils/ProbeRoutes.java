@@ -11,8 +11,9 @@ import java.nio.charset.StandardCharsets;
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.app.BActivityThread;
+import top.niunaijun.blackbox.core.GmsCore;
 
-/** Only the offline test service has a route trace. Never include intent content. */
+/** Debug route outcomes only. Never include intent content. */
 public final class ProbeRoutes {
     private static final String TAG = "LiteSpaceRoute";
 
@@ -28,16 +29,31 @@ public final class ProbeRoutes {
 
     public static void record(String entry) {
         Log.i(TAG, entry);
-        Context host = BlackBoxCore.getContext();
-        if (host == null) return;
+        append("litespace-routes.txt", entry);
+    }
+
+    public static void component(String target, String stage, int space, String result) {
+        if (!BuildConfig.LITESPACE || !BuildConfig.DEBUG) return;
+        String component;
+        if (GmsCore.VENDING_PKG.equals(target)) component = "store";
+        else if (GmsCore.GMS_PKG.equals(target)) component = "services";
+        else if (GmsCore.GSF_PKG.equals(target)) component = "framework";
+        else return;
+        append("litespace-components.txt", "stage=" + stage + " space=" + space
+                + " component=" + component + " result=" + result);
+    }
+
+    private static void append(String name, String entry) {
         try {
-            // The USB helper creates this private file for one test round only.
-            File file = new File(host.getCacheDir(), "litespace-routes.txt");
+            Context host = BlackBoxCore.getContext();
+            if (host == null) return;
+            // A debug round must be explicitly enabled by precreating its private file.
+            File file = new File(host.getCacheDir(), name);
             if (!file.isFile() || file.length() >= 65536) return;
             try (FileOutputStream out = new FileOutputStream(file, true)) {
                 out.write((entry + "\n").getBytes(StandardCharsets.US_ASCII));
             }
-        } catch (IOException | SecurityException failure) {
+        } catch (IOException | RuntimeException failure) {
             Log.w(TAG, "stage=record result=write_failed");
         }
     }
