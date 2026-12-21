@@ -395,6 +395,7 @@ class AppsFragment : Fragment() {
                     popupMenu = PopupMenu(requireContext(),view).also {
                         it.inflate(R.menu.app_menu)
                         it.menu.findItem(R.id.app_storage).isVisible = BuildConfig.LITESPACE
+                        if (BuildConfig.LITESPACE && userID != 0) it.menu.removeItem(R.id.app_shortcut)
                         if (!AppFreezeManager.isGlobalAutoFreezeEnabled()) {
                             it.menu.removeItem(R.id.app_freeze_options)
                         }

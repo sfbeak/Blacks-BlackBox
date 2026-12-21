@@ -18,6 +18,7 @@
         tools:replace="android:label,android:allowBackup">
         <activity android:name=".view.main.WelcomeActivity" android:permission="" />
         <activity android:name=".view.main.MainActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".view.main.ShortcutActivity" android:exported="false" tools:replace="android:exported" />
         <activity android:name=".view.shealth.SaSdkRedirectActivity" tools:node="remove" />
         <activity android:name=".view.install.ApkInstallImportActivity" tools:node="remove" />
         <activity android:name=".view.gallery.BlackBoxGalleryImportActivity" tools:node="remove" />

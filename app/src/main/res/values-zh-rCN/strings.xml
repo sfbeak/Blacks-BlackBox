@@ -59,6 +59,7 @@
     <string name="app_clear_hint">是否清除%s的数据？</string>
     <string name="app_remove">卸载应用</string>
     <string name="app_shortcut">创建快捷方式</string>
+    <string name="shortcut_unavailable">无法启动，请在 LiteSpace 中检查 User 0 是否仍安装了此应用。</string>
     <string name="app_storage">查看占用</string>
     <string name="storage_loading">正在统计文件大小…</string>
     <string name="storage_summary">各空间共享的安装文件　%1$s\n\nUser %2$d\n应用数据与缓存　%3$s\n外部数据与 OBB 资源　%4$s\n\n含安装文件共　%5$s\n\n其他空间也在使用此应用时，卸载后仍会保留共享文件。</string>

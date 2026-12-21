@@ -14,6 +14,7 @@ import com.onebitmonochrome.blacksbbox.app.AppManager
 import com.onebitmonochrome.blacksbbox.bean.AppInfo
 import com.onebitmonochrome.blacksbbox.util.ContextUtil.openAppSystemSettings
 import com.onebitmonochrome.blacksbbox.view.main.ShortcutActivity
+import top.niunaijun.blackbox.BuildConfig
 
 
 object ShortcutUtil {
@@ -28,6 +29,23 @@ object ShortcutUtil {
                 .setAction(Intent.ACTION_MAIN)
                 .putExtra("pkg", info.packageName)
                 .putExtra("userId", userID)
+            if (BuildConfig.LITESPACE) {
+                if (userID != 0 || android.os.Build.VERSION.SDK_INT < 26) {
+                    toast(R.string.cannot_create_shortcut)
+                    return
+                }
+                val shortcut = ShortcutInfoCompat.Builder(context, "space:$userID:${info.packageName}")
+                    .setIntent(intent)
+                    .setShortLabel("${info.name} · LiteSpace")
+                info.icon?.let { shortcut.setIcon(IconCompat.createWithBitmap(it.toBitmap(192, 192))) }
+                val requested = try {
+                    ShortcutManagerCompat.requestPinShortcut(context, shortcut.build(), null)
+                } catch (_: RuntimeException) {
+                    false
+                }
+                if (!requested) toast(R.string.cannot_create_shortcut)
+                return
+            }
             MaterialDialog(context).show {
                 title(res = R.string.app_shortcut)
                 input(

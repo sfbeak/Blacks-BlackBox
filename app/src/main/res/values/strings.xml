@@ -107,6 +107,7 @@
     <string name="app_clear_hint">Clear Data for %s?</string>
     <string name="app_remove">Uninstall App</string>
     <string name="app_shortcut">Create Shortcut</string>
+    <string name="shortcut_unavailable">Could not launch the app. Open LiteSpace and check that it is still installed in User 0.</string>
     <string name="app_storage">View storage</string>
     <string name="storage_loading">Calculating file sizes…</string>
     <string name="storage_summary">Install files shared by all spaces   %1$s\n\nUser %2$d\nApp data and cache   %3$s\nExternal data and OBB files   %4$s\n\nTotal including install files   %5$s\n\nShared files may remain when another space uses this app.</string>
