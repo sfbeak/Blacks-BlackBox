@@ -60,6 +60,7 @@ import black.android.security.net.config.BRNetworkSecurityConfigProvider;
 import black.com.android.internal.content.BRReferrerIntent;
 import black.dalvik.system.BRVMRuntime;
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.app.configuration.AppLifecycleCallback;
 import top.niunaijun.blackbox.app.dispatcher.AppServiceDispatcher;
 import top.niunaijun.blackbox.core.CrashHandler;
@@ -76,6 +77,7 @@ import top.niunaijun.blackbox.fake.delegate.ContentProviderDelegate;
 
 import top.niunaijun.blackbox.fake.hook.HookManager;
 import top.niunaijun.blackbox.fake.service.HCallbackProxy;
+import top.niunaijun.blackbox.utils.ProbeRoutes;
 import top.niunaijun.blackbox.utils.Reflector;
 import top.niunaijun.blackbox.utils.SafeContextWrapper;
 import top.niunaijun.blackbox.utils.GlobalContextWrapper;
@@ -501,14 +503,21 @@ public class BActivityThread extends IBActivityThread.Stub {
             
             
             try {
-                application = BRLoadedApk.get(loadedApk).makeApplication(false, null);
+                application = (BuildConfig.LITESPACE && BuildConfig.DEBUG
+                        ? BRLoadedApk.getWithException(loadedApk) : BRLoadedApk.get(loadedApk))
+                        .makeApplication(false, null);
             } catch (Exception makeAppException) {
-                Slog.e(TAG, "Failed to makeApplication, trying fallback approach", makeAppException);
+                if (BuildConfig.LITESPACE) {
+                    ProbeRoutes.applicationFailure(packageName, virtualUserId, makeAppException);
+                } else {
+                    Slog.e(TAG, "Failed to makeApplication, trying fallback approach", makeAppException);
+                }
                 application = null;
             }
             
             
             if (application == null) {
+                ProbeRoutes.component(packageName, "application", virtualUserId, "fallback");
                 Slog.w(TAG, "makeApplication returned null, attempting fallback creation");
                 
                 

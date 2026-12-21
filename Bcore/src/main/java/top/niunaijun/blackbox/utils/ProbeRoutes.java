@@ -32,6 +32,17 @@ public final class ProbeRoutes {
         append("litespace-routes.txt", entry);
     }
 
+    public static void applicationFailure(String target, int space, Throwable failure) {
+        if (!BuildConfig.LITESPACE || !BuildConfig.DEBUG) return;
+        // The reflection bridge wraps initialization failures. Never log guest messages or class names.
+        for (int depth = 0; depth < 12 && failure.getCause() != null; depth++) {
+            failure = failure.getCause();
+        }
+        Class<?> type = failure.getClass();
+        component(target, "application", space,
+                type.getClassLoader() == Throwable.class.getClassLoader() ? type.getSimpleName() : "other");
+    }
+
     public static void component(String target, String stage, int space, String result) {
         if (!BuildConfig.LITESPACE || !BuildConfig.DEBUG) return;
         String component;

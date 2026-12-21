@@ -34,6 +34,7 @@ import top.niunaijun.blackbox.fake.delegate.ServiceConnectionDelegate;
 import top.niunaijun.blackbox.fake.frameworks.BActivityManager;
 import top.niunaijun.blackbox.fake.frameworks.BPackageManager;
 import top.niunaijun.blackbox.proxy.ProxyManifest;
+import top.niunaijun.blackbox.utils.ProbeRoutes;
 
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
@@ -255,6 +256,22 @@ public class ServiceIsolationTest {
                 "stage=bind space=1 component=framework result=unavailable"
         ), Files.readAllLines(file.toPath()));
         assertFalse(probe.exists());
+    }
+
+    @Test public void applicationFailureRecordsOnlyTheSystemErrorCategory() throws Exception {
+        routeFile();
+        File file = new File(cache.getRoot(), "litespace-components.txt");
+        Exception wrapped = new RuntimeException("caller", new java.io.FileNotFoundException("private path"));
+        ProbeRoutes.applicationFailure("com.google.android.gms", 0, wrapped);
+        assertFalse(file.exists());
+        assertTrue(file.createNewFile());
+        ProbeRoutes.applicationFailure("org.example.other", 0, wrapped);
+        ProbeRoutes.applicationFailure("com.google.android.gms", 0, wrapped);
+        ProbeRoutes.applicationFailure("com.android.vending", 1, new Exception("private") {});
+        assertEquals(java.util.List.of(
+                "stage=application space=0 component=services result=FileNotFoundException",
+                "stage=application space=1 component=store result=other"
+        ), Files.readAllLines(file.toPath()));
     }
 
     @Test public void capturesRejectedDispatchAsWellAsSubmittedBinding() throws Throwable {
