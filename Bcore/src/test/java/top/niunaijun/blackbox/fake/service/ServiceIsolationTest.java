@@ -29,6 +29,7 @@ import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.app.dispatcher.AppServiceDispatcher;
 import top.niunaijun.blackbox.entity.AppConfig;
+import top.niunaijun.blackbox.entity.ServiceRecord;
 import top.niunaijun.blackbox.fake.delegate.ServiceConnectionDelegate;
 import top.niunaijun.blackbox.fake.frameworks.BActivityManager;
 import top.niunaijun.blackbox.fake.frameworks.BPackageManager;
@@ -364,6 +365,12 @@ public class ServiceIsolationTest {
 
     public ComponentName startService(Object caller, Intent intent, String type) {
         throw new AssertionError("unexpected host start");
+    }
+
+    @Test public void nullBindingHasNoBinderToWatch() {
+        ServiceRecord record = new ServiceRecord();
+        record.addBinder(request, null);
+        assertNull(record.getBinder(request));
     }
 
     @Test public void unbindReleasesOriginalConnection() throws Throwable {
