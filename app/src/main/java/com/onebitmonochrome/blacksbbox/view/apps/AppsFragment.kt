@@ -6,6 +6,7 @@ import android.graphics.Point
 import android.net.Uri
 import android.os.Bundle
 import android.text.TextUtils
+import android.text.format.Formatter
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -24,6 +25,7 @@ import androidx.recyclerview.widget.RecyclerView
 import cbfg.rvadapter.RVAdapter
 import com.afollestad.materialdialogs.MaterialDialog
 import top.niunaijun.blackbox.BlackBoxCore
+import top.niunaijun.blackbox.BuildConfig
 import top.niunaijun.blackbox.core.env.SamsungHealthCompat
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.app.AppFreezeManager
@@ -32,6 +34,7 @@ import com.onebitmonochrome.blacksbbox.backup.AppPackageExporter
 import com.onebitmonochrome.blacksbbox.backup.AppPackageRestorer
 import com.onebitmonochrome.blacksbbox.backup.PackageOperationDaemon
 import com.onebitmonochrome.blacksbbox.bean.AppInfo
+import com.onebitmonochrome.blacksbbox.data.AppStorage
 import com.onebitmonochrome.blacksbbox.databinding.FragmentAppsBinding
 import com.onebitmonochrome.blacksbbox.util.InjectionUtil
 import com.onebitmonochrome.blacksbbox.util.ShortcutUtil
@@ -391,6 +394,7 @@ class AppsFragment : Fragment() {
                 try {
                     popupMenu = PopupMenu(requireContext(),view).also {
                         it.inflate(R.menu.app_menu)
+                        it.menu.findItem(R.id.app_storage).isVisible = BuildConfig.LITESPACE
                         if (!AppFreezeManager.isGlobalAutoFreezeEnabled()) {
                             it.menu.removeItem(R.id.app_freeze_options)
                         }
@@ -407,6 +411,7 @@ class AppsFragment : Fragment() {
                         it.setOnMenuItemClickListener { item ->
                             try {
                                 when (item.itemId) {
+                                    R.id.app_storage -> showStorage(data)
                                     R.id.app_remove -> {
                                         if (data.isXpModule) {
                                             toast(R.string.uninstall_module_toast)
@@ -454,6 +459,30 @@ class AppsFragment : Fragment() {
         } catch (e: Exception) {
             Log.e(TAG, "Error in setOnLongClick: ${e.message}")
         }
+    }
+
+    private fun showStorage(info: AppInfo) {
+        val dialog = AlertDialog.Builder(requireContext())
+            .setTitle(info.name)
+            .setMessage(R.string.storage_loading)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+        val space = userID
+        val job = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val size = withContext(Dispatchers.IO) { AppStorage.read(info.packageName, space) }
+                fun display(bytes: Long?) = bytes?.let { Formatter.formatFileSize(requireContext(), it) }
+                    ?: getString(R.string.storage_unavailable)
+                dialog.setMessage(getString(R.string.storage_summary,
+                    display(size.shared), space, display(size.internal), display(size.external),
+                    display(size.external?.let { it + size.shared + size.internal })))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                dialog.setMessage(getString(R.string.storage_failed))
+            }
+        }
+        dialog.setOnDismissListener { job.cancel() }
     }
 
     private fun showExportOptions(info: AppInfo) {

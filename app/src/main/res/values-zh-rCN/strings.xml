@@ -59,6 +59,11 @@
     <string name="app_clear_hint">是否清除%s的数据？</string>
     <string name="app_remove">卸载应用</string>
     <string name="app_shortcut">创建快捷方式</string>
+    <string name="app_storage">查看占用</string>
+    <string name="storage_loading">正在统计文件大小…</string>
+    <string name="storage_summary">各空间共享的安装文件　%1$s\n\nUser %2$d\n应用数据与缓存　%3$s\n外部数据与 OBB 资源　%4$s\n\n含安装文件共　%5$s\n\n其他空间也在使用此应用时，卸载后仍会保留共享文件。</string>
+    <string name="storage_unavailable">暂时无法统计</string>
+    <string name="storage_failed">无法统计占用，请确认本空间仍安装了此应用。</string>
     <string name="shortcut_name">快捷方式名称</string>
     <string name="try_add_shortcut">已尝试添加到桌面</string>
     <string name="add_shortcut_fail_msg">若添加失败，请前往系统设置，为BlackBox打开"创建桌面快捷方式"的权限</string>

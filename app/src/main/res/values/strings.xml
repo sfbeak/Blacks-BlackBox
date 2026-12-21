@@ -107,6 +107,11 @@
     <string name="app_clear_hint">Clear Data for %s?</string>
     <string name="app_remove">Uninstall App</string>
     <string name="app_shortcut">Create Shortcut</string>
+    <string name="app_storage">View storage</string>
+    <string name="storage_loading">Calculating file sizes…</string>
+    <string name="storage_summary">Install files shared by all spaces   %1$s\n\nUser %2$d\nApp data and cache   %3$s\nExternal data and OBB files   %4$s\n\nTotal including install files   %5$s\n\nShared files may remain when another space uses this app.</string>
+    <string name="storage_unavailable">Unavailable</string>
+    <string name="storage_failed">Could not read storage. Check that the app is still installed in this space.</string>
     <string name="shortcut_name">Shortcut Name</string>
     <string name="try_add_shortcut">Try Added To Desktop</string>
     <string name="add_shortcut_fail_msg">If the addition fails, please go to system settings and open the permission of "create desktop shortcut" for Black\'s BlackBox</string>
