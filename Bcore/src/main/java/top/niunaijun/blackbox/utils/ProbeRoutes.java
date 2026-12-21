@@ -1,6 +1,7 @@
 package top.niunaijun.blackbox.utils;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.util.Log;
 
 import java.io.File;
@@ -38,18 +39,42 @@ public final class ProbeRoutes {
         for (int depth = 0; depth < 12 && failure.getCause() != null; depth++) {
             failure = failure.getCause();
         }
+        if (failure instanceof PackageManager.NameNotFoundException) {
+            component(target, "application", space, missingNameCategory(failure));
+            return;
+        }
         Class<?> type = failure.getClass();
         component(target, "application", space,
                 type.getClassLoader() == Throwable.class.getClassLoader() ? type.getSimpleName() : "other");
     }
 
+    private static String missingNameCategory(Throwable failure) {
+        String name = failure.getMessage();
+        if (name != null && name.startsWith("ComponentInfo{")) name = name.substring("ComponentInfo{".length());
+        if (name != null && name.contains("/")) name = name.substring(0, name.indexOf('/'));
+        String target = componentLabel(name);
+        String operation = "unknown";
+        for (StackTraceElement frame : failure.getStackTrace()) {
+            if (frame.getClassName().startsWith("android.") && frame.getMethodName().matches(
+                    "get(PackageInfo|ApplicationInfo|PackageUid|InstallSourceInfo|ServiceInfo|ProviderInfo|ActivityInfo|ReceiverInfo|ResourcesForApplication|PermissionInfo)(AsUser)?|createPackageContext(AsUser)?")) {
+                operation = frame.getMethodName();
+                break;
+            }
+        }
+        return "missing_" + (target == null ? "other" : target) + "_" + operation;
+    }
+
+    private static String componentLabel(String target) {
+        if (GmsCore.VENDING_PKG.equals(target)) return "store";
+        if (GmsCore.GMS_PKG.equals(target)) return "services";
+        if (GmsCore.GSF_PKG.equals(target)) return "framework";
+        return null;
+    }
+
     public static void component(String target, String stage, int space, String result) {
         if (!BuildConfig.LITESPACE || !BuildConfig.DEBUG) return;
-        String component;
-        if (GmsCore.VENDING_PKG.equals(target)) component = "store";
-        else if (GmsCore.GMS_PKG.equals(target)) component = "services";
-        else if (GmsCore.GSF_PKG.equals(target)) component = "framework";
-        else return;
+        String component = componentLabel(target);
+        if (component == null) return;
         append("litespace-components.txt", "stage=" + stage + " space=" + space
                 + " component=" + component + " result=" + result);
     }
