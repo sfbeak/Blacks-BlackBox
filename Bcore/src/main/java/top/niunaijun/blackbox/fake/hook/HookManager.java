@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.fake.delegate.AppInstrumentation;
 
 import top.niunaijun.blackbox.fake.service.HCallbackProxy;
@@ -148,11 +149,14 @@ public class HookManager {
             addInjector(new SQLiteDatabaseProxy());
             addInjector(new ClassLoaderProxy());
             addInjector(new FileSystemProxy());
-            addInjector(new GmsProxy());
+            // These upstream hooks can return synthetic credentials on failure.
+            if (!BuildConfig.LITESPACE) {
+                addInjector(new GmsProxy());
+                addInjector(new GoogleAccountManagerProxy());
+                addInjector(new AuthenticationProxy());
+            }
             addInjector(new LevelDbProxy());
             addInjector(new DeviceIdProxy());
-            addInjector(new GoogleAccountManagerProxy());
-            addInjector(new AuthenticationProxy());
             addInjector(new AndroidIdProxy());
             addInjector(new AudioPermissionProxy());
             addInjector(new ILocationManagerProxy());

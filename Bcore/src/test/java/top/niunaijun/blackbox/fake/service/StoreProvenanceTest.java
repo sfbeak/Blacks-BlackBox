@@ -7,18 +7,35 @@ import android.content.pm.ProviderInfo;
 import org.junit.Test;
 import org.mockito.MockedStatic;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.core.GmsCore;
 import top.niunaijun.blackbox.core.system.pm.IBPackageManagerService;
 import top.niunaijun.blackbox.fake.frameworks.BPackageManager;
+import top.niunaijun.blackbox.fake.hook.HookManager;
 
 import static org.junit.Assert.*;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.Mockito.*;
 
 public class StoreProvenanceTest {
+    @Test public void liteSpaceNeverRegistersLegacyMockAuthentication() throws Exception {
+        assumeTrue(BuildConfig.LITESPACE);
+        // Verify the compiled registry without constructing Android system service proxies.
+        try (InputStream input = HookManager.class.getResourceAsStream("HookManager.class")) {
+            assertNotNull(input);
+            String registry = new String(input.readAllBytes(), StandardCharsets.ISO_8859_1);
+            assertTrue(registry.contains("/IAccountManagerProxy"));
+            assertFalse(registry.contains("/GmsProxy"));
+            assertFalse(registry.contains("/GoogleAccountManagerProxy"));
+            assertFalse(registry.contains("/AuthenticationProxy"));
+        }
+    }
+
     @Test public void missingStoreHasNoSyntheticVersion() throws Throwable {
         try (MockedStatic<BlackBoxCore> core = mockStatic(BlackBoxCore.class)) {
             BPackageManager packages = mock(BPackageManager.class);
