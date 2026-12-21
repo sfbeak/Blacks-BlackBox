@@ -30,6 +30,7 @@ import top.niunaijun.blackbox.BuildConfig
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.app.AppFreezeManager
 import com.onebitmonochrome.blacksbbox.app.AppManager
+import com.onebitmonochrome.blacksbbox.data.SilverPalaceImport
 import com.onebitmonochrome.blacksbbox.databinding.ActivityMainBinding
 import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.util.toast
@@ -860,6 +861,19 @@ class MainActivity : LoadingActivity() {
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
         try {
             if (BuildConfig.LITESPACE) {
+                menu?.add("导入手机上的《白银之城》国际服")?.setOnMenuItemClickListener {
+                    if (currentUser != 0) {
+                        toast("请先切回 User 0。")
+                    } else {
+                        AlertDialog.Builder(this)
+                            .setTitle("导入到 User 0")
+                            .setMessage("只复制游戏安装文件，不复制账号或存档。已有游戏将按更新处理。")
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton("导入") { _, _ -> installIntoUser(0, SilverPalaceImport.PACKAGE) }
+                            .show()
+                    }
+                    true
+                }
                 menu?.add("检查本空间的商店")?.setOnMenuItemClickListener {
                     val userId = currentUser
                     lifecycleScope.launch {

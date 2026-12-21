@@ -465,6 +465,9 @@ class AppsRepository {
             val blackBoxCore = BlackBoxCore.get()
 
             val installResult = when {
+                BuildConfig.LITESPACE && normalizedSource == SilverPalaceImport.PACKAGE ->
+                    SilverPalaceImport.install(userId)
+
                 isContentOrFileUri && parsedUri != null -> {
                     blackBoxCore.installPackageAsUser(parsedUri, userId)
                 }
