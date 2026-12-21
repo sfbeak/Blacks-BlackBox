@@ -465,9 +465,6 @@ class AppsRepository {
             val blackBoxCore = BlackBoxCore.get()
 
             val installResult = when {
-                BuildConfig.LITESPACE && normalizedSource == SilverPalaceImport.PACKAGE ->
-                    SilverPalaceImport.install(userId)
-
                 isContentOrFileUri && parsedUri != null -> {
                     blackBoxCore.installPackageAsUser(parsedUri, userId)
                 }
@@ -476,6 +473,8 @@ class AppsRepository {
                     val file = localFile ?: File(normalizedSource)
                     blackBoxCore.installPackageAsUser(file, userId)
                 }
+
+                BuildConfig.LITESPACE -> InstalledAppImport.install(normalizedSource, userId)
 
                 else -> {
                     // Treat as package-name cloning (installed-on-host -> install-by-system).

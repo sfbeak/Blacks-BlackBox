@@ -1,6 +1,8 @@
 package com.onebitmonochrome.blacksbbox.view.main
 
 import android.animation.ValueAnimator
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -30,7 +32,7 @@ import top.niunaijun.blackbox.BuildConfig
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.app.AppFreezeManager
 import com.onebitmonochrome.blacksbbox.app.AppManager
-import com.onebitmonochrome.blacksbbox.data.SilverPalaceImport
+import com.onebitmonochrome.blacksbbox.data.InstalledAppImport
 import com.onebitmonochrome.blacksbbox.databinding.ActivityMainBinding
 import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.util.toast
@@ -858,19 +860,38 @@ class MainActivity : LoadingActivity() {
         targetFragment.installApk(source)
     }
 
+    private val installedAppResult =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (!BuildConfig.LITESPACE || result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+            val pkg = result.data?.component?.packageName ?: return@registerForActivityResult
+            if (!InstalledAppImport.allowed(currentUser, pkg, packageName)) {
+                toast("请选择普通应用。不能导入容器或手机上的 Google 组件。")
+                return@registerForActivityResult
+            }
+            AlertDialog.Builder(this)
+                .setTitle("导入到 User 0")
+                .setMessage("$pkg\n\n只复制应用安装文件，不复制账号或存档。已有应用将按更新处理。")
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("导入") { _, _ -> installIntoUser(0, pkg) }
+                .show()
+        }
+
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
         try {
             if (BuildConfig.LITESPACE) {
-                menu?.add("导入手机上的《白银之城》国际服")?.setOnMenuItemClickListener {
+                menu?.add("从手机导入应用")?.setOnMenuItemClickListener {
                     if (currentUser != 0) {
                         toast("请先切回 User 0。")
                     } else {
-                        AlertDialog.Builder(this)
-                            .setTitle("导入到 User 0")
-                            .setMessage("只复制游戏安装文件，不复制账号或存档。已有游戏将按更新处理。")
-                            .setNegativeButton(android.R.string.cancel, null)
-                            .setPositiveButton("导入") { _, _ -> installIntoUser(0, SilverPalaceImport.PACKAGE) }
-                            .show()
+                        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                        val picker = Intent(Intent.ACTION_PICK_ACTIVITY).setPackage("com.android.settings")
+                            .putExtra(Intent.EXTRA_INTENT, launcher)
+                            .putExtra(Intent.EXTRA_TITLE, "选择要导入的应用")
+                        try {
+                            installedAppResult.launch(picker)
+                        } catch (_: ActivityNotFoundException) {
+                            toast("手机没有提供应用选择器，请点「添加应用」选择安装文件。")
+                        }
                     }
                     true
                 }
