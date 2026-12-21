@@ -47,6 +47,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
@@ -1630,6 +1631,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
 
     private void generateServicesMap(List<ResolveInfo> services, Map<String, AuthenticatorInfo> map,
                                      RegisteredServicesParser accountParser) {
+        HashSet<String> conflicts = new HashSet<>();
         for (ResolveInfo info : services) {
             XmlResourceParser parser = accountParser.getParser(mContext, info.serviceInfo,
                     AccountManager.AUTHENTICATOR_META_DATA_NAME);
@@ -1645,7 +1647,11 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
                                 accountParser.getResources(mContext, info.serviceInfo.applicationInfo),
                                 info.serviceInfo.packageName, attributeSet);
                         if (desc != null) {
-                            map.put(desc.type, new AuthenticatorInfo(desc, info.serviceInfo));
+                            AuthenticatorInfo previous = map.put(desc.type, new AuthenticatorInfo(desc, info.serviceInfo));
+                            if (BuildConfig.LITESPACE && previous != null
+                                    && !previous.serviceInfo.packageName.equals(info.serviceInfo.packageName)) {
+                                conflicts.add(desc.type);
+                            }
                         }
                     }
                 } catch (Exception e) {
@@ -1653,6 +1659,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
                 }
             }
         }
+        map.keySet().removeAll(conflicts);
     }
 
     private abstract class Session extends IAccountAuthenticatorResponse.Stub

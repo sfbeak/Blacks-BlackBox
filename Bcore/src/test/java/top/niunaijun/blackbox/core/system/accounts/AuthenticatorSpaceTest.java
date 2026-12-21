@@ -49,6 +49,23 @@ public class AuthenticatorSpaceTest {
         });
     }
 
+    @Test public void conflictingProvidersCannotClaimTheSameAccountType() throws Exception {
+        org.junit.Assume.assumeTrue(BuildConfig.LITESPACE);
+        withAuthenticator((service, packages) -> {
+            ResolveInfo first = packages.queryIntentServices(null, PackageManager.GET_META_DATA, 0).get(0);
+            ResolveInfo second = new ResolveInfo();
+            second.serviceInfo = new ServiceInfo();
+            second.serviceInfo.packageName = "org.example.other";
+            when(packages.queryIntentServices(any(), eq(PackageManager.GET_META_DATA), eq(0)))
+                    .thenReturn(List.of(first, second))
+                    .thenReturn(List.of(second, first, second))
+                    .thenReturn(List.of(first));
+            assertEquals(0, service.getAuthenticatorTypes(0).length);
+            assertEquals(0, service.getAuthenticatorTypes(0).length);
+            assertEquals(1, service.getAuthenticatorTypes(0).length);
+        });
+    }
+
     @Test public void onlySameSpaceAuthenticatorCanManagePrivateFields() throws Exception {
         org.junit.Assume.assumeTrue(BuildConfig.LITESPACE);
         withAuthenticator((service, packages) -> {
