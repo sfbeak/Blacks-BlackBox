@@ -33,6 +33,19 @@
 | v7 | `23e78f9` | `db24006` |
 | v8 | `e7817b3` | `fbb650b` |
 
+## Windows 无线调试重连
+
+1. 手机和电脑连到同一局域网。打开手机的「无线调试」，看首页的「IP 地址和端口」，不用发配对码。
+2. 在 Windows 命令提示符单独运行 `adb devices`。如果手机右侧已经显示 `device`，直接进入第 4 步。
+3. 已配对的手机没显示时，输入 `adb connect`，加一个空格，再输入手机上当前的 IP 地址和端口，按回车。再运行一次 `adb devices` 核对。重开无线调试后端口可能改变。
+4. 要远程核对时，双击本次工作区的新版 `LiteSpace-Connect.cmd`，看到 `Connecting` 后保持窗口打开。窗口关闭即断开转发。若同时有多个在线设备，只保留本次测试的一个连接。脚本会转发本机 ADB 服务，使用前确认没有其他设备接入。
+
+连接脚本在每次启动时从 `adb devices` 读取地址，不保存 IP 或无线端口。下面是脚本使用的 PowerShell 筛选语句，仅用于核对逻辑，无需手动执行。工作区的连接配置不随仓库分发。
+
+```powershell
+$devices=@(adb.exe devices | ForEach-Object { if ($_ -match '^(\S+)\s+device\s*$') { $Matches[1] } })
+```
+
 ## 下面是历史测试步骤
 
 **这台 PJZ110 暂时不用再操作。** P2 结束时 User 0 里有 A、Google Play 商店和 C 图形样例 v2，User 1 里有 A 和 B，B 上次核对时累计 30 次。两个空间都没有安装 Google Play 服务或 Google 服务框架。请保留现状，无需重装、卸载或清空数据。
