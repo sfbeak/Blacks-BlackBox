@@ -62,8 +62,6 @@ import top.niunaijun.blackbox.core.system.BProcessManagerService;
 import top.niunaijun.blackbox.core.system.ISystemService;
 import top.niunaijun.blackbox.core.system.ProcessRecord;
 import top.niunaijun.blackbox.core.system.pm.BPackageManagerService;
-import top.niunaijun.blackbox.core.system.pm.PackageMonitor;
-import top.niunaijun.blackbox.core.system.user.BUserHandle;
 import top.niunaijun.blackbox.utils.BzArrayUtils;
 import top.niunaijun.blackbox.utils.CloseUtils;
 import top.niunaijun.blackbox.utils.BzFileUtils;
@@ -72,7 +70,7 @@ import top.niunaijun.blackbox.utils.compat.AccountManagerCompat;
 
 
 @SuppressLint("InlinedApi")
-public class BAccountManagerService extends IBAccountManagerService.Stub implements ISystemService , PackageMonitor {
+public class BAccountManagerService extends IBAccountManagerService.Stub implements ISystemService {
     private static final String TAG = "AccountManagerService";
 
     private static BAccountManagerService sService = new BAccountManagerService();
@@ -85,7 +83,6 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
 
     private final BPackageManagerService mPms;
     private final Map<Integer, BUserAccounts> mUserAccountsMap = new HashMap<>();
-    private final AuthenticatorCache mAuthenticatorCache = new AuthenticatorCache();
 
     private final LinkedList<TokenCache> mTokenCaches = new LinkedList<>();
     private final LinkedHashMap<String, Session> mSessions = new LinkedHashMap<String, Session>();
@@ -105,18 +102,6 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
     @Override
     public void systemReady() {
         loadAccounts();
-        loadAuthenticatorCache(null);
-        mPms.addPackageMonitor(this);
-    }
-
-    @Override
-    public void onPackageUninstalled(String packageName, boolean isRemove, int userId) {
-        loadAuthenticatorCache(null);
-    }
-
-    @Override
-    public void onPackageInstalled(String packageName, int userId) {
-        loadAuthenticatorCache(packageName);
     }
 
     private void loadAccounts() {
@@ -214,10 +199,8 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
     @Override
     public AuthenticatorDescription[] getAuthenticatorTypes(int userId) throws RemoteException {
         List<AuthenticatorDescription> authenticatorDescriptions = new ArrayList<>();
-        synchronized (mAuthenticatorCache.authenticators) {
-            for (AuthenticatorInfo authenticatorInfo : mAuthenticatorCache.authenticators.values()) {
-                authenticatorDescriptions.add(authenticatorInfo.desc);
-            }
+        for (AuthenticatorInfo authenticatorInfo : getAuthenticators(userId).values()) {
+            authenticatorDescriptions.add(authenticatorInfo.desc);
         }
         return authenticatorDescriptions.toArray(new AuthenticatorDescription[]{});
     }
@@ -618,7 +601,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
             return;
         }
         final BUserAccounts accounts = getUserAccounts(userId);
-        AuthenticatorInfo authenticatorInfo = getAuthenticatorInfo(account.type);
+        AuthenticatorInfo authenticatorInfo = getAuthenticators(userId).get(account.type);
 
         final boolean customTokens =
                 authenticatorInfo != null && authenticatorInfo.desc.customTokens;
@@ -1614,10 +1597,6 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
         }
     }
 
-    private static final class AuthenticatorCache {
-        final Map<String, AuthenticatorInfo> authenticators = new HashMap<>();
-    }
-
     private static AuthenticatorDescription parseAuthenticatorDescription(Resources resources, String packageName,
                                                                           AttributeSet attributeSet) {
         RstyleableStatic rstyleableStatic = BRRstyleable.get();
@@ -1639,35 +1618,14 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
         }
     }
 
-    public void loadAuthenticatorCache(String packageName) {
+    private Map<String, AuthenticatorInfo> getAuthenticators(int userId) {
+        // Resolve at use time so a different space or a removed provider cannot supply the account type.
+        Map<String, AuthenticatorInfo> authenticators = new HashMap<>();
+        if (userId < 0) return authenticators;
         Intent intent = new Intent(AccountManager.ACTION_AUTHENTICATOR_INTENT);
-        if (packageName != null) {
-            intent.setPackage(packageName);
-        }
-        Map<String, AuthenticatorInfo> updatedAuthenticators = new HashMap<>();
-        generateServicesMap(
-                mPms.queryIntentServices(intent, PackageManager.GET_META_DATA, BUserHandle.USER_ALL),
-                updatedAuthenticators, new RegisteredServicesParser());
-        synchronized (mAuthenticatorCache.authenticators) {
-            if (packageName == null) {
-                mAuthenticatorCache.authenticators.clear();
-            } else {
-                Iterator<Map.Entry<String, AuthenticatorInfo>> iterator =
-                        mAuthenticatorCache.authenticators.entrySet().iterator();
-                while (iterator.hasNext()) {
-                    if (packageName.equals(iterator.next().getValue().serviceInfo.packageName)) {
-                        iterator.remove();
-                    }
-                }
-            }
-            mAuthenticatorCache.authenticators.putAll(updatedAuthenticators);
-        }
-    }
-
-    private AuthenticatorInfo getAuthenticatorInfo(String accountType) {
-        synchronized (mAuthenticatorCache.authenticators) {
-            return mAuthenticatorCache.authenticators.get(accountType);
-        }
+        generateServicesMap(mPms.queryIntentServices(intent, PackageManager.GET_META_DATA, userId),
+                authenticators, new RegisteredServicesParser());
+        return authenticators;
     }
 
     private void generateServicesMap(List<ResolveInfo> services, Map<String, AuthenticatorInfo> map,
@@ -2031,7 +1989,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
 
         
         private boolean bindToAuthenticator(String authenticatorType) {
-            AuthenticatorInfo authenticatorInfo = getAuthenticatorInfo(authenticatorType);
+            AuthenticatorInfo authenticatorInfo = getAuthenticators(mAccounts.userId).get(authenticatorType);
             if (authenticatorInfo == null) {
                 if (Log.isLoggable(TAG, Log.VERBOSE)) {
                     Log.v(TAG, "there is no authenticator for " + authenticatorType
