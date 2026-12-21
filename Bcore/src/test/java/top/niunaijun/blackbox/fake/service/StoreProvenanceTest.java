@@ -15,8 +15,10 @@ import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.core.GmsCore;
 import top.niunaijun.blackbox.core.system.pm.IBPackageManagerService;
+import top.niunaijun.blackbox.entity.AppConfig;
 import top.niunaijun.blackbox.fake.frameworks.BPackageManager;
 import top.niunaijun.blackbox.fake.hook.HookManager;
+import top.niunaijun.blackbox.utils.compat.ParceledListSliceCompat;
 
 import static org.junit.Assert.*;
 import static org.junit.Assume.assumeTrue;
@@ -54,6 +56,49 @@ public class StoreProvenanceTest {
     @Test public void documentImportDoesNotClaimAPlayInstall() throws Throwable {
         assertNull(new IPackageManagerProxy.GetInstallerPackageName().hook(null, null,
                 new Object[]{"org.litespace.probe.client"}));
+    }
+
+    public interface Installer {
+        Object getMySessions(String pkg, int androidUser);
+        void openSession(int id);
+    }
+
+    private final Installer hostInstaller = mock(Installer.class);
+
+    public Installer getPackageInstaller() {
+        return hostInstaller;
+    }
+
+    @Test public void guestSessionQueryNeverReadsSystemInstallations() throws Throwable {
+        assumeTrue(BuildConfig.LITESPACE);
+        try (var core = mockStatic(BlackBoxCore.class);
+             var thread = mockStatic(BActivityThread.class);
+             var slices = mockStatic(ParceledListSliceCompat.class)) {
+            AppConfig owner = new AppConfig();
+            owner.packageName = "org.example.installer";
+            owner.userId = 1;
+            core.when(BlackBoxCore::getHostUserId).thenReturn(0);
+            thread.when(BActivityThread::getAppConfig).thenReturn(owner);
+            Object empty = new Object();
+            slices.when(() -> ParceledListSliceCompat.create(java.util.List.of())).thenReturn(empty);
+            when(hostInstaller.getMySessions(owner.packageName, 0)).thenThrow(new SecurityException("Wrong UID"));
+            BlackBoxCore box = mock(BlackBoxCore.class);
+            core.when(BlackBoxCore::get).thenReturn(box);
+            var hook = new IPackageManagerProxy.GetPackageInstaller();
+            assertFalse(hook.isEnable());
+            when(box.isBlackProcess()).thenReturn(true);
+            assertTrue(hook.isEnable());
+            Installer installer = (Installer) hook.hook(this, getClass().getMethod("getPackageInstaller"), null);
+            assertSame(empty, installer.getMySessions(owner.packageName, 0));
+            assertThrows(SecurityException.class, () -> installer.getMySessions("another.package", 0));
+            assertThrows(SecurityException.class, () -> installer.getMySessions(owner.packageName, 10));
+            thread.when(BActivityThread::getAppConfig).thenReturn(null);
+            assertThrows(SecurityException.class, () -> installer.getMySessions(owner.packageName, 0));
+            verifyNoInteractions(hostInstaller);
+            SecurityException denied = new SecurityException("Denied");
+            doThrow(denied).when(hostInstaller).openSession(91);
+            assertSame(denied, assertThrows(SecurityException.class, () -> installer.openSession(91)));
+        }
     }
 
     @Test public void unavailableManagerCannotInventAnInstallation() {

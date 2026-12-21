@@ -12,11 +12,14 @@ import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.util.Log;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
+import java.lang.reflect.Proxy;
 import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import black.android.app.BRActivityThread;
@@ -29,6 +32,7 @@ import top.niunaijun.blackbox.core.GmsCore;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.core.env.AppSystemEnv;
 import top.niunaijun.blackbox.core.env.SamsungHealthCompat;
+import top.niunaijun.blackbox.entity.AppConfig;
 import top.niunaijun.blackbox.fake.FakeCore;
 import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
@@ -685,6 +689,39 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             String[] packagesForUid = BlackBoxCore.getBPackageManager().getPackagesForUid(uid);
             Slog.d(TAG, args[0] + " , " + BActivityThread.getAppProcessName() + " GetPackagesForUid: " + Arrays.toString(packagesForUid));
             return packagesForUid;
+        }
+    }
+
+    @ProxyMethod("getPackageInstaller")
+    public static class GetPackageInstaller extends MethodHook {
+        @Override
+        protected boolean isEnable() {
+            return BuildConfig.LITESPACE && super.isEnable();
+        }
+
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            Object installer = method.invoke(who, args);
+            Class<?> type = method.getReturnType();
+            return Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, call, params) -> {
+                if ("getMySessions".equals(call.getName())) {
+                    AppConfig owner = BActivityThread.getAppConfig();
+                    // The Android profile comes from ContextImpl. Only the guest process selects the space.
+                    if (owner == null || !owner.packageName.equals(params[0])
+                            || (int) params[1] != BlackBoxCore.getHostUserId()) {
+                        throw new SecurityException("Installer query outside the current app");
+                    }
+                    // File imports do not create PackageInstaller sessions. Never query host sessions.
+                    Object sessions = ParceledListSliceCompat.create(Collections.emptyList());
+                    ProbeRoutes.component(owner.packageName, "sessions", owner.userId, "empty");
+                    return sessions;
+                }
+                try {
+                    return call.invoke(installer, params);
+                } catch (InvocationTargetException e) {
+                    throw e.getCause();
+                }
+            });
         }
     }
 
