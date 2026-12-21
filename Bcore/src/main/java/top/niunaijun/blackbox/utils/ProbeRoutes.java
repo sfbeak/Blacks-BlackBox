@@ -50,6 +50,7 @@ public final class ProbeRoutes {
 
     private static String missingNameCategory(Throwable failure) {
         String name = failure.getMessage();
+        if (name != null) name = name.replaceFirst("^Application package (.+) not found$", "$1");
         if (name != null && name.startsWith("ComponentInfo{")) name = name.substring("ComponentInfo{".length());
         if (name != null && name.contains("/")) name = name.substring(0, name.indexOf('/'));
         String target = componentLabel(name);

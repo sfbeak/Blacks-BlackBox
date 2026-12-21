@@ -279,17 +279,22 @@ public class ServiceIsolationTest {
         File file = cache.newFile("litespace-components.txt");
         android.content.pm.PackageManager.NameNotFoundException missing =
                 mock(android.content.pm.PackageManager.NameNotFoundException.class);
-        when(missing.getMessage()).thenReturn("com.google.android.gms", "org.example.private");
+        when(missing.getMessage()).thenReturn("com.google.android.gms", "org.example.private",
+                "Application package com.google.android.gsf not found");
         when(missing.getStackTrace()).thenReturn(new StackTraceElement[]{
                 new StackTraceElement("android.app.ApplicationPackageManager", "getPackageInfoAsUser", null, 0)
         }, new StackTraceElement[]{
                 new StackTraceElement("org.example.private", "sensitive", null, 0)
+        }, new StackTraceElement[]{
+                new StackTraceElement("android.app.ContextImpl", "createPackageContextAsUser", null, 0)
         });
+        ProbeRoutes.applicationFailure("com.google.android.gms", 0, missing);
         ProbeRoutes.applicationFailure("com.google.android.gms", 0, missing);
         ProbeRoutes.applicationFailure("com.google.android.gms", 0, missing);
         assertEquals(java.util.List.of(
                 "stage=application space=0 component=services result=missing_services_getPackageInfoAsUser",
-                "stage=application space=0 component=services result=missing_other_unknown"
+                "stage=application space=0 component=services result=missing_other_unknown",
+                "stage=application space=0 component=services result=missing_framework_createPackageContextAsUser"
         ), Files.readAllLines(file.toPath()));
     }
 
