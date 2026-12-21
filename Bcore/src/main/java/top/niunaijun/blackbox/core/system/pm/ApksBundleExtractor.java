@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
 import top.niunaijun.blackbox.utils.BzFileUtils;
@@ -139,6 +140,9 @@ final class ApksBundleExtractor {
             return extracted;
         } catch (IOException | RuntimeException error) {
             BzFileUtils.deleteDir(outDir);
+            if (error instanceof ZipException) {
+                throw new IOException("安装包不完整或已损坏，请重新获取完整文件。", error);
+            }
             throw error;
         }
     }

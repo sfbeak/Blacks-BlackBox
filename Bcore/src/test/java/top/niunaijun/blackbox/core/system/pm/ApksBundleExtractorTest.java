@@ -53,6 +53,22 @@ public class ApksBundleExtractorTest {
     }
 
     @Test
+    public void truncatedArchiveReportsAnActionableErrorAndLeavesNoStagingFiles() throws Exception {
+        File archive = createArchive("partial.apks", new ArchiveEntry("base.apk", new byte[]{1}));
+        try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(archive, "rw")) {
+            file.setLength(file.length() / 2);
+        }
+        File output = temporaryFolder.newFolder("partial-output");
+        try {
+            ApksBundleExtractor.extract(archive, output);
+            fail("Expected a truncated archive to fail");
+        } catch (IOException expected) {
+            assertEquals("安装包不完整或已损坏，请重新获取完整文件。", expected.getMessage());
+            assertFalse(output.exists());
+        }
+    }
+
+    @Test
     public void rejectsExpandedEntryOverLimitAndCleansStagingDirectory() throws Exception {
         File archive = createArchive("large-entry.apks",
                 new ArchiveEntry("base.apk", new byte[]{1, 2, 3, 4}));
