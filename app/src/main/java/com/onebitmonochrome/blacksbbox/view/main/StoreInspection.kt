@@ -1,5 +1,6 @@
 package com.onebitmonochrome.blacksbbox.view.main
 
+import android.accounts.AuthenticatorDescription
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -7,11 +8,29 @@ import android.os.RemoteException
 import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackbox.core.GmsCore
 import top.niunaijun.blackbox.core.env.BEnvironment
+import top.niunaijun.blackbox.fake.frameworks.BAccountManager
 import java.io.File
 import java.security.MessageDigest
 
 private const val STORE_ACTION =
     "com.android.vending.securedatatransfer.IAntiTamperKeyTransferService"
+
+internal fun googleAuthenticatorStatus(
+    userId: Int,
+    lookup: (Int) -> Array<AuthenticatorDescription>?
+): String {
+    val types = try {
+        lookup(userId)
+    } catch (_: RemoteException) {
+        null
+    } ?: return "无法核实"
+    val google = types.filter { it.type == "com.google" }
+    return when {
+        google.isEmpty() -> "本空间未登记"
+        google.singleOrNull()?.packageName != GmsCore.GMS_PKG -> "提供方不符，请停止测试"
+        else -> "本空间的 Play 服务已登记"
+    }
+}
 
 @Suppress("DEPRECATION")
 internal fun inspectStore(userId: Int): String {
@@ -21,6 +40,9 @@ internal fun inspectStore(userId: Int): String {
                 else PackageManager.GET_SIGNATURES
     return try {
         buildString {
+            appendLine("Google 账号认证服务")
+            appendLine(googleAuthenticatorStatus(userId) { BAccountManager.get().service?.getAuthenticatorTypes(it) })
+            appendLine("仅检查登记情况，未验证登录。\n")
             for (pkg in listOf(GmsCore.VENDING_PKG, GmsCore.GMS_PKG, GmsCore.GSF_PKG)) {
                 appendLine(pkg)
                 if (!packages.isInstalled(pkg, userId)) {
