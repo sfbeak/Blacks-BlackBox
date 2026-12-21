@@ -57,14 +57,18 @@ public class AppServiceDispatcher {
                 service.onRebind(intent);
                 record.setRebind(false);
             }
+            ProbeRoutes.component(serviceInfo.packageName, "binder", serviceRecord.mUserId, "cached");
             return record.getBinder(intent);
         }
 
         try {
             IBinder iBinder = service.onBind(intent);
             record.addBinder(intent, iBinder);
+            ProbeRoutes.component(serviceInfo.packageName, "binder", serviceRecord.mUserId,
+                    iBinder == null ? "empty" : "returned");
             return iBinder;
         } catch (Throwable e) {
+            ProbeRoutes.component(serviceInfo.packageName, "binder", serviceRecord.mUserId, "failed");
             e.printStackTrace();
         }
         return null;
@@ -237,8 +241,10 @@ public class AppServiceDispatcher {
             return record.getService();
         }
         Service service = BlackBoxCore.currentActivityThread().createService(serviceInfo, token);
-        if (service == null)
+        if (service == null) {
+            if (binding) ProbeRoutes.component(serviceInfo.packageName, "binder", process.userId, "create_failed");
             return null;
+        }
         record = new ServiceRecord();
         record.setService(service);
         mService.put(new Intent.FilterComparison(intent), record);

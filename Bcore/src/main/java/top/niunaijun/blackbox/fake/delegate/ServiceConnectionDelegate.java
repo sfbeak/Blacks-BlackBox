@@ -12,6 +12,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 
 import black.android.app.BRIServiceConnectionO;
+import top.niunaijun.blackbox.app.BActivityThread;
+import top.niunaijun.blackbox.utils.ProbeRoutes;
 import top.niunaijun.blackbox.utils.compat.BuildCompat;
 
 
@@ -65,6 +67,13 @@ public class ServiceConnectionDelegate extends IServiceConnection.Stub {
         } else {
             mConn.connected(name, service);
         }
+        recordCallback(service, dead);
+    }
+
+    private void recordCallback(IBinder service, boolean dead) {
+        if (mComponentName == null) return;
+        ProbeRoutes.component(mComponentName.getPackageName(), "callback", BActivityThread.getUserId(),
+                dead ? "dead" : service == null ? "empty" : "binder");
     }
 
     // Android 16+ signature (added to framework after this project was originally compiled).
@@ -80,6 +89,7 @@ public class ServiceConnectionDelegate extends IServiceConnection.Stub {
                     boolean.class
             );
             method.invoke(mConn, mComponentName != null ? mComponentName : name, service, session, dead);
+            recordCallback(service, dead);
             return;
         } catch (InvocationTargetException e) {
             Throwable cause = e.getCause();

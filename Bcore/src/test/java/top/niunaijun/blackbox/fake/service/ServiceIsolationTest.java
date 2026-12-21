@@ -268,6 +268,58 @@ public class ServiceIsolationTest {
         ), Files.readAllLines(file.toPath()));
     }
 
+    @Test public void matchedStoreProcessCanStillFailToCreateService() throws Exception {
+        routeFile();
+        File file = cache.newFile("litespace-components.txt");
+        AppConfig process = new AppConfig();
+        process.packageName = "com.android.vending";
+        process.userId = 1;
+        thread.when(BActivityThread::getAppConfig).thenReturn(process);
+        local.serviceInfo.packageName = process.packageName;
+        when(stub.getParcelableExtra("_B_|_target_")).thenReturn(request);
+        BActivityThread current = mock(BActivityThread.class);
+        core.when(BlackBoxCore::currentActivityThread).thenReturn(current);
+        assertNull(AppServiceDispatcher.get().onBind(stub));
+        verify(current).createService(local.serviceInfo, null);
+        assertEquals(java.util.List.of(
+                "stage=dispatch space=1 component=store result=matched",
+                "stage=binder space=1 component=store result=create_failed"
+        ), Files.readAllLines(file.toPath()));
+    }
+
+    public interface Android16Connection extends IServiceConnection {
+        void connected(ComponentName name, IBinder service, android.app.IBinderSession session, boolean dead);
+    }
+
+    @Test public void callbacksRecordOnlyOutcomeAfterForwarding() throws Exception {
+        routeFile();
+        File file = new File(cache.getRoot(), "litespace-components.txt");
+        Android16Connection client = mock(Android16Connection.class);
+        IBinder token = mock(IBinder.class);
+        IBinder binder = mock(IBinder.class);
+        when(client.asBinder()).thenReturn(token);
+        ComponentName store = component("com.android.vending", "test.LocalService");
+        when(request.getComponent()).thenReturn(store);
+        ServiceConnectionDelegate proxy = (ServiceConnectionDelegate) ServiceConnectionDelegate.createProxy(client, request);
+        try {
+            proxy.connected(null, binder, null, false);
+            assertFalse(file.exists());
+            assertTrue(file.createNewFile());
+            proxy.connected(null, binder, null, false);
+            proxy.connected(null, null, null, false);
+            proxy.connected(null, null, true);
+            verify(client, times(2)).connected(store, binder, null, false);
+            verify(client).connected(store, null, null, false);
+            assertEquals(java.util.List.of(
+                    "stage=callback space=1 component=store result=binder",
+                    "stage=callback space=1 component=store result=empty",
+                    "stage=callback space=1 component=store result=dead"
+            ), Files.readAllLines(file.toPath()));
+        } finally {
+            ServiceConnectionDelegate.removeDelegate(token);
+        }
+    }
+
     @Test public void t7MissingServiceDoesNotBindHost() throws Throwable {
         Object result = bind();
         assertEquals(0, hostBinds);
