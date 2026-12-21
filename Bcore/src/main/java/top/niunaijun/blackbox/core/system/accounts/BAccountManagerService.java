@@ -599,16 +599,21 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
             Slog.w(TAG, "Failed to report error back to the client." + e);
             return;
         }
-        final BUserAccounts accounts = getUserAccounts(userId);
+        final String callerPkg = loginOptions == null ? null :
+                loginOptions.getString(AccountManager.KEY_ANDROID_PACKAGE_NAME);
+        if (BuildConfig.LITESPACE && !getCallingPackageName(userId).equals(callerPkg)) {
+            throw new SecurityException("Account request does not belong to caller");
+        }
         AuthenticatorInfo authenticatorInfo = getAuthenticators(userId).get(account.type);
+        if (BuildConfig.LITESPACE && authenticatorInfo == null) {
+            response.onError(AccountManager.ERROR_CODE_REMOTE_EXCEPTION, "Account service unavailable");
+            return;
+        }
+        final BUserAccounts accounts = getUserAccounts(userId);
 
         final boolean customTokens =
                 authenticatorInfo != null && authenticatorInfo.desc.customTokens;
 
-        
-        final String callerPkg = loginOptions.getString(AccountManager.KEY_ANDROID_PACKAGE_NAME);
-
-        
         loginOptions.putInt(AccountManager.KEY_CALLER_UID, Binder.getCallingUid());
         loginOptions.putInt(AccountManager.KEY_CALLER_PID, Binder.getCallingPid());
 
@@ -618,7 +623,8 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
 
         
         
-        if (!customTokens) {
+        // A database token has no caller scope. Other apps must go through the authenticator.
+        if (!customTokens && (!BuildConfig.LITESPACE || callerPkg.equals(authenticatorInfo.serviceInfo.packageName))) {
             String authToken = readAuthTokenInternal(accounts, account, authTokenType);
             if (authToken != null) {
                 Bundle result = new Bundle();
@@ -660,12 +666,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
                 false ) {
             @Override
             protected String toDebugString(long now) {
-                if (loginOptions != null) loginOptions.keySet();
-                return super.toDebugString(now) + ", getAuthToken"
-                        + ", " + account.toString()
-                        + ", authTokenType " + authTokenType
-                        + ", loginOptions " + loginOptions
-                        + ", notifyOnAuthFailure " + notifyOnAuthFailure;
+                return super.toDebugString(now) + ", getAuthToken";
             }
 
             @Override

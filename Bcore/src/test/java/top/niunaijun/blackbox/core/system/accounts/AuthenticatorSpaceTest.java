@@ -3,6 +3,7 @@ package top.niunaijun.blackbox.core.system.accounts;
 import android.accounts.Account;
 import android.accounts.AccountManager;
 import android.accounts.AuthenticatorDescription;
+import android.accounts.IAccountManagerResponse;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
@@ -12,6 +13,7 @@ import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.content.res.XmlResourceParser;
 import android.os.Binder;
+import android.os.Bundle;
 import android.os.Parcel;
 
 import org.junit.Rule;
@@ -87,6 +89,41 @@ public class AuthenticatorSpaceTest {
         });
     }
 
+    @Test public void customTokenRequiresTheOriginalCallerAndSpace() throws Exception {
+        org.junit.Assume.assumeTrue(BuildConfig.LITESPACE);
+        withAuthenticator((service, packages) -> {
+            Account account = mock(Account.class);
+            Account.class.getField("type").set(account, "example.account");
+            service.saveCachedToken(service.getUserAccounts(0), account, "org.example.client",
+                    "scope", "dummy", System.currentTimeMillis() + 60000);
+            IAccountManagerResponse response = mock(IAccountManagerResponse.class);
+            Bundle options = mock(Bundle.class);
+            when(options.getString(AccountManager.KEY_ANDROID_PACKAGE_NAME)).thenReturn("org.example.client");
+            try (var processes = mockStatic(BProcessManagerService.class)) {
+                BProcessManagerService manager = mock(BProcessManagerService.class);
+                processes.when(BProcessManagerService::get).thenReturn(manager);
+                ProcessRecord caller = new ProcessRecord(new ApplicationInfo(), "test");
+                caller.uid = Binder.getCallingUid();
+                when(manager.findProcessByPid(Binder.getCallingPid())).thenReturn(caller);
+                caller.info.packageName = "org.example.other";
+                assertThrows(SecurityException.class, () ->
+                        service.getAuthToken(response, account, "scope", false, false, options, 0));
+                caller.info.packageName = "org.example.client";
+                caller.userId = 1;
+                assertThrows(SecurityException.class, () ->
+                        service.getAuthToken(response, account, "scope", false, false, options, 0));
+                verifyNoInteractions(response);
+                caller.userId = 0;
+                service.getAuthToken(response, account, "scope", false, false, options, 0);
+                verify(response).onResult(any(Bundle.class));
+                when(packages.queryIntentServices(any(), anyInt(), anyInt())).thenReturn(List.of());
+                service.getAuthToken(response, account, "scope", false, false, options, 0);
+                verify(response).onError(eq(AccountManager.ERROR_CODE_REMOTE_EXCEPTION), anyString());
+                verifyNoMoreInteractions(response);
+            }
+        });
+    }
+
     private interface Scenario {
         void run(BAccountManagerService service, BPackageManagerService packages) throws Exception;
     }
@@ -100,8 +137,10 @@ public class AuthenticatorSpaceTest {
                  var pm = mockStatic(BPackageManagerService.class);
                  var attrs = mockStatic(BRRstyleable.class, RETURNS_DEEP_STUBS);
                  // The JVM Android stubs do not initialize the public final type fields.
-                 var descriptions = mockConstruction(AuthenticatorDescription.class, (desc, init) ->
-                         AuthenticatorDescription.class.getField("type").set(desc, init.arguments().get(0)));
+                 var descriptions = mockConstruction(AuthenticatorDescription.class, (desc, init) -> {
+                     AuthenticatorDescription.class.getField("type").set(desc, init.arguments().get(0));
+                     AuthenticatorDescription.class.getField("customTokens").setBoolean(desc, true);
+                 });
                  var parser = mockConstruction(RegisteredServicesParser.class, (reader, ignored) -> {
                      XmlResourceParser xml = mock(XmlResourceParser.class);
                      when(xml.next()).thenReturn(XmlPullParser.START_TAG);
