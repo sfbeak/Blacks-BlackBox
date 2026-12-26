@@ -1,5 +1,6 @@
 package top.niunaijun.blackbox.core.system.accounts;
 
+import android.Manifest;
 import android.accounts.Account;
 import android.accounts.AccountManager;
 import android.accounts.AuthenticatorDescription;
@@ -14,6 +15,7 @@ import android.content.res.TypedArray;
 import android.content.res.XmlResourceParser;
 import android.os.Binder;
 import android.os.Bundle;
+import android.os.IBinder;
 import android.os.Parcel;
 
 import org.junit.Rule;
@@ -141,11 +143,44 @@ public class AuthenticatorSpaceTest {
         });
     }
 
+    @Test public void deniedGoogleAccountAdditionCompletesWithoutBindingOrWaitingForAnIntent() throws Exception {
+        org.junit.Assume.assumeTrue(BuildConfig.LITESPACE);
+        withAuthenticator("com.google", "com.google.android.gms", (service, packages) -> {
+            Context context = BlackBoxCore.getContext();
+            PackageManager system = mock(PackageManager.class);
+            when(BlackBoxCore.getPackageManager()).thenReturn(system);
+            when(BlackBoxCore.getHostPkg()).thenReturn("org.litespace.host");
+            when(system.checkPermission(Manifest.permission.ACCOUNT_MANAGER, "org.litespace.host"))
+                    .thenReturn(PackageManager.PERMISSION_DENIED);
+            when(context.bindService(any(), any(), anyInt())).thenReturn(true);
+            IAccountManagerResponse response = mock(IAccountManagerResponse.class);
+            when(response.asBinder()).thenReturn(mock(IBinder.class));
+            service.addAccount(response, "com.google", null, null, true, null, 0);
+            service.addAccountAsUser(response, "com.google", null, null, false, null, 0);
+            verify(response, times(2)).onError(eq(AccountManager.ERROR_CODE_UNSUPPORTED_OPERATION),
+                    contains("ACCOUNT_MANAGER"));
+            verify(response, never()).onResult(any());
+            verify(context, never()).bindService(any(), any(), anyInt());
+
+            service.addAccount(response, "com.google", null, null, true, null, 1);
+            verify(response).onError(eq(AccountManager.ERROR_CODE_REMOTE_EXCEPTION), eq("bind failure"));
+            verify(context, never()).bindService(any(), any(), anyInt());
+            when(system.checkPermission(Manifest.permission.ACCOUNT_MANAGER, "org.litespace.host"))
+                    .thenReturn(PackageManager.PERMISSION_GRANTED);
+            service.addAccount(response, "com.google", null, null, true, null, 0);
+            verify(context).bindService(any(), any(), eq(Context.BIND_AUTO_CREATE));
+        });
+    }
+
     private interface Scenario {
         void run(BAccountManagerService service, BPackageManagerService packages) throws Exception;
     }
 
     private void withAuthenticator(Scenario scenario) throws Exception {
+        withAuthenticator("example.account", "org.example.auth", scenario);
+    }
+
+    private void withAuthenticator(String type, String pkg, Scenario scenario) throws Exception {
         try (var core = mockStatic(BlackBoxCore.class)) {
             Context context = mock(Context.class);
             when(context.getCacheDir()).thenReturn(storage.newFolder());
@@ -164,7 +199,7 @@ public class AuthenticatorSpaceTest {
                      when(xml.getName()).thenReturn(AccountManager.AUTHENTICATOR_ATTRIBUTES_NAME);
                      Resources res = mock(Resources.class);
                      TypedArray data = mock(TypedArray.class);
-                     when(data.getString(anyInt())).thenReturn("example.account");
+                     when(data.getString(anyInt())).thenReturn(type);
                      when(res.obtainAttributes(any(), any())).thenReturn(data);
                      when(reader.getParser(any(), any(), any())).thenReturn(xml);
                      when(reader.getResources(any(), any())).thenReturn(res);
@@ -173,7 +208,8 @@ public class AuthenticatorSpaceTest {
                 pm.when(BPackageManagerService::get).thenReturn(packages);
                 ResolveInfo provider = new ResolveInfo();
                 provider.serviceInfo = new ServiceInfo();
-                provider.serviceInfo.packageName = "org.example.auth";
+                provider.serviceInfo.packageName = pkg;
+                provider.serviceInfo.name = pkg + ".Authenticator";
                 when(packages.queryIntentServices(any(), eq(PackageManager.GET_META_DATA), anyInt()))
                         .thenAnswer(call -> (int) call.getArgument(2) == 1 ? List.of() : List.of(provider));
                 BAccountManagerService service = new BAccountManagerService();

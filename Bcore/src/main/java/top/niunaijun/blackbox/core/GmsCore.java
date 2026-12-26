@@ -1,5 +1,6 @@
 package top.niunaijun.blackbox.core;
 
+import android.Manifest;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 
@@ -44,6 +45,11 @@ public class GmsCore {
 
     public static boolean isGoogleService(String packageName) {
         return GOOGLE_SERVICE.contains(packageName);
+    }
+
+    public static boolean hasAccountManagerPermission() {
+        return BlackBoxCore.getPackageManager().checkPermission(Manifest.permission.ACCOUNT_MANAGER,
+                BlackBoxCore.getHostPkg()) == PackageManager.PERMISSION_GRANTED;
     }
 
     public static boolean isGoogleAppOrService(String str) {
