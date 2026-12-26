@@ -21,10 +21,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private int resumes = -1;
     private TextView status;
     private SharedPreferences data;
+    private String splits;
     private String result = "等待 Vulkan 画面";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        splits = SplitCheck.run(this);
         data = getSharedPreferences("graphics", MODE_PRIVATE);
         touches = data.getInt("touches", 0);
         FrameLayout root = new FrameLayout(this);
@@ -65,7 +67,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void showStatus() {
         status.setText(getString(R.string.status, BuildConfig.VERSION_CODE,
-                getString(R.string.split_status), result, touches, resumes));
+                getString(R.string.split_status) + "\n" + splits, result, touches, resumes));
     }
 
     @Override public void surfaceCreated(SurfaceHolder holder) {}
