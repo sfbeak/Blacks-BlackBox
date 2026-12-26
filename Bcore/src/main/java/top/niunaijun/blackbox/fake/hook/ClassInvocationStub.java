@@ -100,6 +100,14 @@ public abstract class ClassInvocationStub implements InvocationHandler, IInjectH
         mMethodHookMap.put(name, methodHook);
     }
 
+    protected Object invokeUnhooked(Method method, Object[] args) throws Throwable {
+        try {
+            return method.invoke(mBase, args);
+        } catch (Throwable e) {
+            throw e.getCause();
+        }
+    }
+
     @Override
     public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
 
@@ -115,11 +123,7 @@ public abstract class ClassInvocationStub implements InvocationHandler, IInjectH
 
         MethodHook methodHook = mMethodHookMap.get(method.getName());
         if (methodHook == null || !methodHook.isEnable()) {
-            try {
-                return method.invoke(mBase, args);
-            } catch (Throwable e) {
-                throw e.getCause();
-            }
+            return invokeUnhooked(method, args);
         }
 
         Object result = methodHook.beforeHook(mBase, method, args);

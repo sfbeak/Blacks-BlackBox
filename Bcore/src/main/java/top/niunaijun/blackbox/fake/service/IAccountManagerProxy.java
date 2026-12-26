@@ -1,15 +1,19 @@
 package top.niunaijun.blackbox.fake.service;
 
 import android.accounts.Account;
+import android.accounts.AccountManager;
 import android.accounts.IAccountManagerResponse;
 import android.content.Context;
 import android.os.Bundle;
+import android.os.IInterface;
 
 import java.lang.reflect.Method;
 import java.util.Map;
 
 import black.android.accounts.BRIAccountManagerStub;
 import black.android.os.BRServiceManager;
+import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.fake.frameworks.BAccountManager;
 import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
@@ -48,6 +52,31 @@ public class IAccountManagerProxy extends BinderInvocationStub {
     public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
         Slog.d(TAG, "call " + method.getName());
         return super.invoke(proxy, method, args);
+    }
+
+    @Override
+    protected Object invokeUnhooked(Method method, Object[] args) throws Throwable {
+        if (!BuildConfig.LITESPACE || !BlackBoxCore.get().isBlackProcess()
+                || method.getDeclaringClass() == Object.class || method.getDeclaringClass() == IInterface.class) {
+            return super.invokeUnhooked(method, args);
+        }
+        // A missing account API must never fall through to the phone's account manager.
+        if (args != null && args.length > 0 && args[0] instanceof IAccountManagerResponse) {
+            ((IAccountManagerResponse) args[0]).onError(AccountManager.ERROR_CODE_UNSUPPORTED_OPERATION,
+                    "Account operation unavailable in this space");
+            return null;
+        }
+        switch (method.getName()) {
+            case "someUserHasAccount":
+            case "hasAccountAccess":
+                return false;
+            case "getPreviousName":
+            case "createRequestAccountAccessIntentSenderAsUser":
+            case "onAccountAccessed":
+                return null;
+            default:
+                throw new SecurityException("Account operation unavailable in this space");
+        }
     }
 
     @ProxyMethod("getPassword")
