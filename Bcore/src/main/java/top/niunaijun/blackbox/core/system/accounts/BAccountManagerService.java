@@ -376,6 +376,14 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
 
     @Override
     public void copyAccountToUser(IAccountManagerResponse response, Account account, int userFrom, int userTo) throws RemoteException {
+        // LiteSpace does not support profile cloning, including caller-supplied identical IDs.
+        if (BuildConfig.LITESPACE) {
+            if (response != null) {
+                response.onError(AccountManager.ERROR_CODE_UNSUPPORTED_OPERATION,
+                        "Account copying is unavailable in LiteSpace");
+            }
+            return;
+        }
         final BUserAccounts fromAccounts = getUserAccounts(userFrom);
         final BUserAccounts toAccounts = getUserAccounts(userTo);
         if (fromAccounts == null || toAccounts == null) {

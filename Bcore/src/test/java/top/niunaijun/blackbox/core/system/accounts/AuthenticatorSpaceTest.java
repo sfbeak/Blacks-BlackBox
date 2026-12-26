@@ -110,6 +110,25 @@ public class AuthenticatorSpaceTest {
         });
     }
 
+    @Test public void accountCopyCannotSelectAContainerSpaceOrRequestCredentials() throws Exception {
+        org.junit.Assume.assumeTrue(BuildConfig.LITESPACE);
+        withAuthenticator((service, packages) -> {
+            BAccountManagerService accounts = spy(service);
+            IAccountManagerResponse response = mock(IAccountManagerResponse.class);
+            when(response.asBinder()).thenReturn(mock(IBinder.class));
+            Account account = mock(Account.class);
+            Account.class.getField("type").set(account, "example.account");
+            accounts.copyAccountToUser(response, account, 0, 1);
+            accounts.copyAccountToUser(response, account, 1, 0);
+            accounts.copyAccountToUser(response, account, 1, 1);
+            accounts.copyAccountToUser(null, account, 0, 1);
+            verify(accounts, never()).getUserAccounts(anyInt());
+            verify(BlackBoxCore.getContext(), never()).bindService(any(), any(), anyInt());
+            verify(response, times(3)).onError(eq(AccountManager.ERROR_CODE_UNSUPPORTED_OPERATION), anyString());
+            verifyNoMoreInteractions(response);
+        });
+    }
+
     @Test public void customTokenRequiresTheOriginalCallerAndSpace() throws Exception {
         org.junit.Assume.assumeTrue(BuildConfig.LITESPACE);
         withAuthenticator((service, packages) -> {
