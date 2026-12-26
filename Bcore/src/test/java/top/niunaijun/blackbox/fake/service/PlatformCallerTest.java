@@ -1,5 +1,7 @@
 package top.niunaijun.blackbox.fake.service;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.os.IInterface;
 
 import org.junit.After;
@@ -38,6 +40,24 @@ public class PlatformCallerTest {
         services.close();
         thread.close();
         core.close();
+    }
+
+    public interface Permissions {
+        int checkPermission(String permission, int pid, int uid);
+    }
+
+    @Test public void accountManagerPermissionReflectsSystemDecision() throws Throwable {
+        Permissions system = mock(Permissions.class);
+        core.when(BlackBoxCore::getBUid).thenReturn(10001);
+        core.when(BlackBoxCore::getHostUid).thenReturn(10002);
+        String permission = Manifest.permission.ACCOUNT_MANAGER;
+        when(system.checkPermission(permission, 7, 10002))
+                .thenReturn(PackageManager.PERMISSION_DENIED, PackageManager.PERMISSION_GRANTED);
+        IActivityManagerProxy.checkPermission hook = new IActivityManagerProxy.checkPermission();
+        var method = Permissions.class.getMethod("checkPermission", String.class, int.class, int.class);
+        assertEquals(PackageManager.PERMISSION_DENIED, hook.hook(system, method, new Object[]{permission, 7, 10001}));
+        assertEquals(PackageManager.PERMISSION_GRANTED, hook.hook(system, method, new Object[]{permission, 7, 10001}));
+        verify(system, times(2)).checkPermission(permission, 7, 10002);
     }
 
     public interface Network extends IInterface {
