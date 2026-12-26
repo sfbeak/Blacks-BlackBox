@@ -17,6 +17,7 @@ private const val STORE_ACTION =
 
 internal fun googleAuthenticatorStatus(
     userId: Int,
+    hasAccountManagerPermission: Boolean,
     lookup: (Int) -> Array<AuthenticatorDescription>?
 ): String {
     val types = try {
@@ -28,6 +29,8 @@ internal fun googleAuthenticatorStatus(
     return when {
         google.isEmpty() -> "本空间未登记"
         google.singleOrNull()?.packageName != GmsCore.GMS_PKG -> "提供方不符，请停止测试"
+        !hasAccountManagerPermission -> "本空间的 Play 服务已登记\n" +
+            "无法添加 Google 账号。LiteSpace 缺少系统签名权限 ACCOUNT_MANAGER，无法在设置中开启。"
         else -> "本空间的 Play 服务已登记"
     }
 }
@@ -41,8 +44,10 @@ internal fun inspectStore(userId: Int): String {
     return try {
         buildString {
             appendLine("Google 账号认证服务")
-            appendLine(googleAuthenticatorStatus(userId) { BAccountManager.get().service?.getAuthenticatorTypes(it) })
-            appendLine("仅检查登记情况，未验证登录。\n")
+            appendLine(googleAuthenticatorStatus(userId, GmsCore.hasAccountManagerPermission()) {
+                BAccountManager.get().service?.getAuthenticatorTypes(it)
+            })
+            appendLine("请勿在测试版输入账号或密码。\n")
             for (pkg in listOf(GmsCore.VENDING_PKG, GmsCore.GMS_PKG, GmsCore.GSF_PKG)) {
                 appendLine(pkg)
                 if (!packages.isInstalled(pkg, userId)) {
