@@ -62,6 +62,8 @@
     <string name="shortcut_unavailable">无法启动，请在 LiteSpace 中检查 User 0 是否仍安装了此应用。</string>
     <string name="app_storage">查看占用</string>
     <string name="storage_loading">正在统计文件大小…</string>
+    <string name="storage_install">版本　%1$s\n本空间登记的分包（%2$d）　%3$s</string>
+    <string name="storage_install_unknown">无法核实本空间的安装文件或分包记录。</string>
     <string name="storage_summary">各空间共享的安装文件　%1$s\n\nUser %2$d\n应用数据与缓存　%3$s\n外部数据与 OBB 资源　%4$s\n\n含安装文件共　%5$s\n\n其他空间也在使用此应用时，卸载后仍会保留共享文件。</string>
     <string name="storage_unavailable">暂时无法统计</string>
     <string name="storage_failed">无法统计占用，请确认本空间仍安装了此应用。</string>

@@ -474,7 +474,10 @@ class AppsFragment : Fragment() {
                 val size = withContext(Dispatchers.IO) { AppStorage.read(info.packageName, space) }
                 fun display(bytes: Long?) = bytes?.let { Formatter.formatFileSize(requireContext(), it) }
                     ?: getString(R.string.storage_unavailable)
-                dialog.setMessage(getString(R.string.storage_summary,
+                val install = size.install?.let {
+                    getString(R.string.storage_install, it.version, it.splits.size, it.splits.joinToString(", "))
+                } ?: getString(R.string.storage_install_unknown)
+                dialog.setMessage(info.packageName + "\n" + install + "\n\n" + getString(R.string.storage_summary,
                     display(size.shared), space, display(size.internal), display(size.external),
                     display(size.external?.let { it + size.shared + size.internal })))
             } catch (e: CancellationException) {

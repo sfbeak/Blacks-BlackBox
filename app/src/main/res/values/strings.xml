@@ -110,6 +110,8 @@
     <string name="shortcut_unavailable">Could not launch the app. Open LiteSpace and check that it is still installed in User 0.</string>
     <string name="app_storage">View storage</string>
     <string name="storage_loading">Calculating file sizes…</string>
+    <string name="storage_install">Version   %1$s\nRegistered splits in this space (%2$d)   %3$s</string>
+    <string name="storage_install_unknown">Could not verify installation files or split records in this space.</string>
     <string name="storage_summary">Install files shared by all spaces   %1$s\n\nUser %2$d\nApp data and cache   %3$s\nExternal data and OBB files   %4$s\n\nTotal including install files   %5$s\n\nShared files may remain when another space uses this app.</string>
     <string name="storage_unavailable">Unavailable</string>
     <string name="storage_failed">Could not read storage. Check that the app is still installed in this space.</string>
