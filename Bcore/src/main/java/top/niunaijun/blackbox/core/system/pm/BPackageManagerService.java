@@ -1432,10 +1432,10 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
             }
             if (aPackage.applicationInfo != null && selectedSplits != null
                     && !selectedSplits.isEmpty()) {
-                int parserSplitCount = aPackage.applicationInfo.splitSourceDirs == null
-                        ? 0 : aPackage.applicationInfo.splitSourceDirs.length;
-                aPackage.applicationInfo.splitSourceDirs = ApksSplitSourcePaths.resolve(
-                        selectedSplits, aPackage.applicationInfo.splitSourceDirs);
+                String[] parsedPaths = aPackage.splitCodePaths != null
+                        ? aPackage.splitCodePaths : aPackage.applicationInfo.splitSourceDirs;
+                int parserSplitCount = parsedPaths == null ? 0 : parsedPaths.length;
+                aPackage.applicationInfo.splitSourceDirs = ApksSplitSourcePaths.resolve(selectedSplits, parsedPaths);
                 aPackage.applicationInfo.splitPublicSourceDirs =
                         aPackage.applicationInfo.splitSourceDirs.clone();
                 Slog.i(TAG, "APKS bundle split handoff: package=" + aPackage.packageName

@@ -12,6 +12,27 @@ import static org.junit.Assert.fail;
 
 public class ApksSplitSourcePathsTest {
     @Test
+    public void pairsNamesAndFilesInParserOrderEvenWhenArchiveOrderDiffers() {
+        File assets = new File("/tmp/archive/levels.apk");
+        File config = new File("/tmp/archive/zh.apk");
+        assertArrayEquals(
+                new String[]{config.getAbsolutePath(), assets.getAbsolutePath()},
+                ApksSplitSourcePaths.resolve(Arrays.asList(assets, config),
+                        new String[]{"/tmp/archive/selected/zh.apk", "/tmp/archive/selected/levels.apk"}));
+    }
+
+    @Test
+    public void ignoresIncompleteOrUnrelatedParserOrderAsAUnit() {
+        File a = new File("/tmp/selected/alpha.apk");
+        File b = new File("/tmp/selected/beta.apk");
+        for (String last : new String[]{null, "/other/beta.apk", "/other/unrelated.apk"}) {
+            assertArrayEquals(new String[]{a.getAbsolutePath(), b.getAbsolutePath()},
+                    ApksSplitSourcePaths.resolve(Arrays.asList(a, b),
+                            new String[]{"/other/beta.apk", last}));
+        }
+    }
+
+    @Test
     public void selectedBundleSplitsReplaceIncompleteParserPaths() {
         File abiSplit = new File("/tmp/selected/split_config.arm64_v8a.apk");
         File featureSplit = new File("/tmp/selected/feature_game.apk");
