@@ -11,6 +11,7 @@ import org.mockito.MockedStatic;
 
 import black.android.app.BRIUsageStatsManagerStub;
 import black.android.net.BRIConnectivityManagerStub;
+import black.android.net.wifi.BRIWifiManagerStub;
 import black.android.os.BRServiceManager;
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.BuildConfig;
@@ -63,6 +64,23 @@ public class PlatformCallerTest {
     public interface Network extends IInterface {
         Object listenForNetwork(Object caps, Object messenger, Object token, int flags,
                                 String caller, String tag, int callbackFlags);
+    }
+
+    public interface Wifi extends IInterface {
+        Object getConnectionInfo(String caller, String tag);
+    }
+
+    @Test public void wifiStateDenialReachesTheCallerAsASecurityException() {
+        try (MockedStatic<BRIWifiManagerStub> stub = mockStatic(BRIWifiManagerStub.class, RETURNS_DEEP_STUBS)) {
+            Wifi system = mock(Wifi.class);
+            when(BRIWifiManagerStub.get().asInterface(any())).thenReturn(system);
+            SecurityException denied = new SecurityException(Manifest.permission.ACCESS_WIFI_STATE);
+            when(system.getConnectionInfo(APP, null)).thenThrow(denied);
+            IWifiManagerProxy proxy = new IWifiManagerProxy();
+            proxy.injectHook();
+            Wifi api = (Wifi) proxy.queryLocalInterface("wifi");
+            assertSame(denied, assertThrows(SecurityException.class, () -> api.getConnectionInfo(APP, null)));
+        }
     }
 
     public interface Usage extends IInterface {

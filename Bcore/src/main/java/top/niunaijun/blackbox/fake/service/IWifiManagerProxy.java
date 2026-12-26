@@ -4,12 +4,14 @@ import android.content.Context;
 import android.net.wifi.WifiInfo;
 import android.util.Log;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
 import black.android.net.wifi.BRIWifiManagerStub;
 import black.android.net.wifi.BRWifiInfo;
 import black.android.net.wifi.BRWifiSsid;
 import black.android.os.BRServiceManager;
+import top.niunaijun.blackbox.BuildConfig;
 import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
 import top.niunaijun.blackbox.fake.hook.ProxyMethod;
@@ -42,7 +44,14 @@ public class IWifiManagerProxy extends BinderInvocationStub {
         
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            WifiInfo wifiInfo = (WifiInfo) method.invoke(who, args);
+            WifiInfo wifiInfo;
+            try {
+                wifiInfo = (WifiInfo) method.invoke(who, args);
+            } catch (InvocationTargetException e) {
+                // Let callers handle the platform's ACCESS_WIFI_STATE denial directly.
+                if (BuildConfig.LITESPACE && e.getCause() instanceof SecurityException) throw e.getCause();
+                throw e;
+            }
             BRWifiInfo.get(wifiInfo)._set_mBSSID("ac:62:5a:82:65:c4");
             BRWifiInfo.get(wifiInfo)._set_mMacAddress("ac:62:5a:82:65:c4");
             BRWifiInfo.get(wifiInfo)._set_mWifiSsid(BRWifiSsid.get().createFromAsciiEncoded("BlackBox_Wifi"));
