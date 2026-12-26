@@ -384,14 +384,14 @@ public class BActivityThread extends IBActivityThread.Stub {
                 PackageManager.GET_PROVIDERS,
                 virtualUserId
         );
-        if (packageInfo == null && hostUserId != virtualUserId) {
+        if (!BuildConfig.LITESPACE && packageInfo == null && hostUserId != virtualUserId) {
             packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(
                     packageName,
                     PackageManager.GET_PROVIDERS,
                     hostUserId
             );
         }
-        if (packageInfo == null && virtualUserId != 0) {
+        if (!BuildConfig.LITESPACE && packageInfo == null && virtualUserId != 0) {
             packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(
                     packageName,
                     PackageManager.GET_PROVIDERS,
