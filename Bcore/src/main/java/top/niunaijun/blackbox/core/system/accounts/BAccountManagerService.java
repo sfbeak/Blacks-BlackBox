@@ -728,7 +728,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
     }
 
     private boolean rejectUnavailableGoogleLogin(IAccountManagerResponse response, String type,
-                                                  int userId, boolean expectActivityLaunch) throws RemoteException {
+                                                  int userId) throws RemoteException {
         if (!BuildConfig.LITESPACE || !"com.google".equals(type) || GmsCore.hasAccountManagerPermission()) {
             return false;
         }
@@ -737,10 +737,8 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
 
         // A denied one-way authenticator call cannot deliver a login intent or an error callback.
         response.onError(AccountManager.ERROR_CODE_UNSUPPORTED_OPERATION, "Missing android.permission.ACCOUNT_MANAGER");
-        if (expectActivityLaunch) {
-            mHandler.post(() -> Toast.makeText(mContext, "LiteSpace 缺少系统签名权限，无法添加 Google 账号。",
-                    Toast.LENGTH_LONG).show());
-        }
+        mHandler.post(() -> Toast.makeText(mContext, "LiteSpace 缺少系统签名权限，无法添加 Google 账号。",
+                Toast.LENGTH_LONG).show());
         return true;
     }
 
@@ -748,7 +746,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
     public void addAccount(IAccountManagerResponse response, String accountType, String authTokenType, String[] requiredFeatures, boolean expectActivityLaunch, Bundle optionsIn, int userId) throws RemoteException {
         if (response == null) throw new IllegalArgumentException("response is null");
         if (accountType == null) throw new IllegalArgumentException("accountType is null");
-        if (rejectUnavailableGoogleLogin(response, accountType, userId, expectActivityLaunch)) return;
+        if (rejectUnavailableGoogleLogin(response, accountType, userId)) return;
 
         final Bundle options = (optionsIn == null) ? new Bundle() : optionsIn;
 
@@ -777,7 +775,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
     public void addAccountAsUser(IAccountManagerResponse response, String accountType, String authTokenType, String[] requiredFeatures, boolean expectActivityLaunch, Bundle options, int userId) throws RemoteException {
         if (response == null) throw new IllegalArgumentException("response is null");
         if (accountType == null) throw new IllegalArgumentException("accountType is null");
-        if (rejectUnavailableGoogleLogin(response, accountType, userId, expectActivityLaunch)) return;
+        if (rejectUnavailableGoogleLogin(response, accountType, userId)) return;
 
         final Bundle accountOptions = options == null ? new Bundle() : options;
         BUserAccounts accounts = getUserAccounts(userId);

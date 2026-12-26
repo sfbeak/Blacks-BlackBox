@@ -15,8 +15,10 @@ import android.content.res.TypedArray;
 import android.content.res.XmlResourceParser;
 import android.os.Binder;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
 import android.os.Parcel;
+import android.widget.Toast;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -170,6 +172,29 @@ public class AuthenticatorSpaceTest {
             service.addAccount(response, "com.google", null, null, true, null, 0);
             verify(context).bindService(any(), any(), eq(Context.BIND_AUTO_CREATE));
         });
+    }
+
+    @Test public void deniedAccountAdditionShowsReasonWhenCallerHandlesTheLoginIntent() throws Exception {
+        org.junit.Assume.assumeTrue(BuildConfig.LITESPACE);
+        try (var handlers = mockConstruction(Handler.class, (handler, ignored) ->
+                when(handler.post(any())).thenAnswer(call -> {
+                    call.<Runnable>getArgument(0).run();
+                    return true;
+                }));
+             var toasts = mockStatic(Toast.class)) {
+            withAuthenticator("com.google", "com.google.android.gms", (service, packages) -> {
+                PackageManager system = mock(PackageManager.class);
+                when(BlackBoxCore.getPackageManager()).thenReturn(system);
+                when(BlackBoxCore.getHostPkg()).thenReturn("org.litespace.host");
+                when(system.checkPermission(Manifest.permission.ACCOUNT_MANAGER, "org.litespace.host"))
+                        .thenReturn(PackageManager.PERMISSION_DENIED);
+                Toast notice = mock(Toast.class);
+                toasts.when(() -> Toast.makeText(any(), contains("系统签名权限"), eq(Toast.LENGTH_LONG)))
+                        .thenReturn(notice);
+                service.addAccount(mock(IAccountManagerResponse.class), "com.google", null, null, false, null, 0);
+                verify(notice).show();
+            });
+        }
     }
 
     private interface Scenario {
