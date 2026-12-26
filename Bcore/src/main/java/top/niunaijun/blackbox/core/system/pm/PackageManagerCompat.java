@@ -65,6 +65,13 @@ public class PackageManagerCompat {
         pi.sharedUserId = p.mSharedUserId;
         pi.sharedUserLabel = p.mSharedUserLabel;
         pi.applicationInfo = generateApplicationInfo(p, flags, state, userId);
+        if (BuildCompat.isOreo() && pi.applicationInfo != null) {
+            String[] names = pi.applicationInfo.splitNames;
+            String[] paths = pi.applicationInfo.splitSourceDirs;
+            if (names != null && paths != null && names.length == paths.length) {
+                pi.splitNames = names.clone();
+            }
+        }
 
         pi.firstInstallTime = firstInstallTime;
         pi.lastUpdateTime = lastUpdateTime;
