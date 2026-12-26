@@ -6,6 +6,7 @@ import android.net.NetworkInfo;
 import android.net.Network;
 import android.net.LinkProperties;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Array;
@@ -15,6 +16,9 @@ import java.util.List;
 
 import black.android.net.BRIConnectivityManagerStub;
 import black.android.os.BRServiceManager;
+import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.BuildConfig;
+import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 import top.niunaijun.blackbox.fake.hook.ScanClass;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
@@ -517,6 +521,23 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
     }
 
     
+    @ProxyMethod("listenForNetwork")
+    public static class ListenForNetwork extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            // ConnectivityService checks the package against the Binder UID. Keep the attribution tag.
+            if (BuildConfig.LITESPACE && args != null && args.length > 4
+                    && args[4] instanceof String && args[4].equals(BActivityThread.getAppPackageName())) {
+                args[4] = BlackBoxCore.getHostPkg();
+            }
+            try {
+                return method.invoke(who, args);
+            } catch (InvocationTargetException e) {
+                throw e.getCause();
+            }
+        }
+    }
+
     @ProxyMethod("requestNetwork")
     public static class RequestNetwork extends MethodHook {
         @Override
