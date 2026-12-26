@@ -1841,7 +1841,7 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
         return best;
     }
 
-    private static List<File> selectSplitApks(List<File> apks, File baseApk, boolean is64Bit) {
+    static List<File> selectSplitApks(List<File> apks, File baseApk, boolean is64Bit) {
         if (apks == null || apks.isEmpty() || baseApk == null) {
             return Collections.emptyList();
         }
@@ -1851,22 +1851,34 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
         String targetLocale = locale.toLanguageTag().replace('_', '-').toLowerCase(java.util.Locale.ROOT);
 
         ArrayList<File> result = new ArrayList<>();
+        Map<String, File> densities = new HashMap<>();
         for (File split : apks) {
             if (split == null || split.equals(baseApk)) {
                 continue;
             }
             String abi = findAbiToken(split.getName());
-            String density = findDensityToken(split.getName());
-
-
             if (abi != null && (targetAbi == null || !targetAbi.equals(abi))) {
-                continue;
-            }
-            if (density != null && targetDensity != null && !targetDensity.equals(density)) {
                 continue;
             }
             if (!ApksLocaleSplitMatcher.matches(split.getName(), targetLocale)) {
                 continue;
+            }
+            String density = findDensityToken(split.getName());
+            if (density != null && targetDensity != null) {
+                // Keep a preselected density even on a different display. Compete
+                // only with alternatives for the same module and qualifiers.
+                String name = split.getName().toLowerCase(java.util.Locale.ROOT);
+                int start = name.lastIndexOf(density);
+                String group = name.substring(0, start) + name.substring(start + density.length());
+                File prior = densities.get(group);
+                if (prior != null) {
+                    String previous = findDensityToken(prior.getName());
+                    if (densityRank(density, targetDensity) >= densityRank(previous, targetDensity)) {
+                        continue;
+                    }
+                    result.remove(prior);
+                }
+                densities.put(group, split);
             }
 
             // Preserve feature and other non-ABI splits. PackageParser validates
@@ -1914,11 +1926,19 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
         return null;
     }
 
+    private static final List<String> DENSITIES = java.util.Arrays.asList(
+            "ldpi", "mdpi", "tvdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi");
+
+    // Prefer the smallest adequate density, then lower densities in descending order.
+    private static int densityRank(String density, String target) {
+        int index = DENSITIES.indexOf(density);
+        return index >= DENSITIES.indexOf(target) ? index : 2 * DENSITIES.size() - index;
+    }
+
     private static String findDensityToken(String name) {
-        String[] tokens = new String[]{"xxxhdpi", "xxhdpi", "xhdpi", "tvdpi", "hdpi", "mdpi", "ldpi"};
         String[] suffixTokens = getSplitTargetingSuffix(name).toLowerCase(java.util.Locale.ROOT)
                 .replace('-', '_').split("_");
-        for (String token : tokens) {
+        for (String token : DENSITIES) {
             for (String suffixToken : suffixTokens) {
                 if (token.equals(suffixToken)) {
                     return token;
