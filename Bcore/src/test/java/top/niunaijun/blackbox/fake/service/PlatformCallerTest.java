@@ -7,6 +7,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.MockedStatic;
 
+import black.android.app.BRIUsageStatsManagerStub;
 import black.android.net.BRIConnectivityManagerStub;
 import black.android.os.BRServiceManager;
 import top.niunaijun.blackbox.BlackBoxCore;
@@ -42,6 +43,34 @@ public class PlatformCallerTest {
     public interface Network extends IInterface {
         Object listenForNetwork(Object caps, Object messenger, Object token, int flags,
                                 String caller, String tag, int callbackFlags);
+    }
+
+    public interface Usage extends IInterface {
+        boolean isAppInactive(String target, int userId, String caller);
+    }
+
+    @Test public void standbyQueryUsesRealStateOnlyForOwnPackageAndAndroidUser() {
+        try (MockedStatic<BRIUsageStatsManagerStub> stub = mockStatic(BRIUsageStatsManagerStub.class, RETURNS_DEEP_STUBS)) {
+            Usage system = mock(Usage.class);
+            when(BRIUsageStatsManagerStub.get().asInterface(any())).thenReturn(system);
+            core.when(BlackBoxCore::getHostUserId).thenReturn(10);
+            SecurityException denied = new SecurityException();
+            when(system.isAppInactive(APP, 10, APP)).thenThrow(denied);
+            when(system.isAppInactive(HOST, 10, HOST)).thenReturn(true, false).thenThrow(denied);
+            when(system.isAppInactive("other", 10, APP)).thenThrow(denied);
+            when(system.isAppInactive(APP, 10, "other")).thenThrow(denied);
+            when(system.isAppInactive(APP, 0, APP)).thenThrow(denied);
+            IUsageStatsManagerProxy proxy = new IUsageStatsManagerProxy();
+            proxy.injectHook();
+            Usage api = (Usage) proxy.queryLocalInterface("usagestats");
+            assertTrue(api.isAppInactive(APP, 10, APP));
+            assertFalse(api.isAppInactive(APP, 10, APP));
+            assertSame(denied, assertThrows(SecurityException.class, () -> api.isAppInactive(APP, 10, APP)));
+            assertSame(denied, assertThrows(SecurityException.class, () -> api.isAppInactive("other", 10, APP)));
+            assertSame(denied, assertThrows(SecurityException.class, () -> api.isAppInactive(APP, 10, "other")));
+            assertSame(denied, assertThrows(SecurityException.class, () -> api.isAppInactive(APP, 0, APP)));
+            verify(system, times(3)).isAppInactive(HOST, 10, HOST);
+        }
     }
 
     @Test public void networkListenerUsesProcessOwnerAndPreservesCallbackAndDenials() {

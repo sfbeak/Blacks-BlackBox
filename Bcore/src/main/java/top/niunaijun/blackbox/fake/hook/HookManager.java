@@ -85,6 +85,7 @@ import top.niunaijun.blackbox.fake.service.ISubServiceProxy;
 import top.niunaijun.blackbox.fake.service.ITelephonyManagerProxy;
 import top.niunaijun.blackbox.fake.service.ITelephonyRegistryProxy;
 import top.niunaijun.blackbox.fake.service.IUiModeManagerProxy;
+import top.niunaijun.blackbox.fake.service.IUsageStatsManagerProxy;
 import top.niunaijun.blackbox.fake.service.IUserManagerProxy;
 import top.niunaijun.blackbox.fake.service.IVibratorServiceProxy;
 import top.niunaijun.blackbox.fake.service.IVpnManagerProxy;
@@ -169,6 +170,9 @@ public class HookManager {
             addInjector(new IDevicePolicyManagerProxy());
             addInjector(new IAccountManagerProxy());
             addInjector(new IConnectivityManagerProxy());
+            if (BuildConfig.LITESPACE && BlackBoxCore.get().isBlackProcess()) {
+                addInjector(new IUsageStatsManagerProxy());
+            }
             addInjector(new IDnsResolverProxy());
                     addInjector(new IAttributionSourceProxy());
         addInjector(new IContentProviderProxy());
