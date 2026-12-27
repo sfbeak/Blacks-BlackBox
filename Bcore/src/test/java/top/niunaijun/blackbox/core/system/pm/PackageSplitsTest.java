@@ -3,6 +3,8 @@ package top.niunaijun.blackbox.core.system.pm;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
+import android.content.res.AssetManager;
+import android.content.res.Resources;
 import android.os.Parcel;
 
 import org.junit.Rule;
@@ -11,6 +13,7 @@ import org.junit.rules.TemporaryFolder;
 
 import java.util.ArrayList;
 
+import black.android.content.res.BRAssetManager;
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.entity.pm.InstallOption;
 import top.niunaijun.blackbox.utils.compat.BuildCompat;
@@ -20,6 +23,41 @@ import static org.mockito.Mockito.*;
 
 public class PackageSplitsTest {
     @Rule public TemporaryFolder storage = new TemporaryFolder();
+
+    @Test public void launchResourcesUseInstalledSplitsInOrder() throws Exception {
+        ApplicationInfo request = new ApplicationInfo();
+        request.packageName = "org.example.graphics";
+        request.splitSourceDirs = new String[]{"/unregistered.apk"};
+        BPackageSettings installed = new BPackageSettings();
+        installed.pkg = mock(BPackage.class);
+        installed.pkg.baseCodePath = "/local/base.apk";
+        installed.pkg.applicationInfo = new ApplicationInfo();
+        installed.pkg.applicationInfo.splitSourceDirs = new String[]{"/local/arch.apk", "/local/zh.apk"};
+        try (var core = mockStatic(BlackBoxCore.class)) {
+            Context context = mock(Context.class);
+            when(context.getCacheDir()).thenReturn(storage.newFolder());
+            when(context.getResources()).thenReturn(mock(Resources.class));
+            core.when(BlackBoxCore::getContext).thenReturn(context);
+            try (var parcels = mockStatic(Parcel.class, RETURNS_MOCKS);
+                 var pm = mockStatic(BPackageManagerService.class, RETURNS_DEEP_STUBS);
+                 var bridge = mockStatic(BRAssetManager.class, RETURNS_DEEP_STUBS)) {
+                when(BPackageManagerService.get().getBPackageSetting(request.packageName)).thenReturn(installed);
+                AssetManager assets = BRAssetManager.get()._new();
+                var loader = BRAssetManager.get(assets);
+                when(loader.addAssetPath(anyString())).thenReturn(1);
+                assertNotNull(PackageManagerCompat.getResources(context, request));
+                var order = inOrder(loader);
+                order.verify(loader).addAssetPath("/local/base.apk");
+                order.verify(loader).addAssetPath("/local/arch.apk");
+                order.verify(loader).addAssetPath("/local/zh.apk");
+                verifyNoMoreInteractions(loader);
+
+                when(loader.addAssetPath("/local/zh.apk")).thenReturn(0);
+                assertNull(PackageManagerCompat.getResources(context, request));
+                verify(assets).close();
+            }
+        }
+    }
 
     @Test public void guestCanQueryItsInstalledSplits() throws Exception {
         ApplicationInfo app = new ApplicationInfo();

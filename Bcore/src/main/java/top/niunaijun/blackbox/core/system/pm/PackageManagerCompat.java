@@ -487,12 +487,30 @@ public class PackageManagerCompat {
 
     public static Resources getResources(Context context, ApplicationInfo appInfo) {
         BPackageSettings ps = BPackageManagerService.get().getBPackageSetting(appInfo.packageName);
-        if (ps != null) {
-            AssetManager assets = BRAssetManager.get()._new();
-            BRAssetManager.get(assets).addAssetPath(ps.pkg.baseCodePath);
-            Resources hostRes = context.getResources();
-            return new Resources(assets, hostRes.getDisplayMetrics(), hostRes.getConfiguration());
+        if (ps == null) return null;
+        AssetManager assets = BRAssetManager.get()._new();
+        if (assets == null) return null;
+        if (!addAssetPath(assets, ps.pkg.baseCodePath)) {
+            assets.close();
+            return null;
         }
-        return null;
+        // Only use paths recorded at install time, in the order chosen by the package parser.
+        ApplicationInfo installed = ps.pkg.applicationInfo;
+        if (installed != null && installed.splitSourceDirs != null) {
+            for (String split : installed.splitSourceDirs) {
+                if (!addAssetPath(assets, split)) {
+                    assets.close();
+                    return null;
+                }
+            }
+        }
+        Resources hostRes = context.getResources();
+        return new Resources(assets, hostRes.getDisplayMetrics(), hostRes.getConfiguration());
+    }
+
+    private static boolean addAssetPath(AssetManager assets, String path) {
+        if (path == null || path.isEmpty()) return false;
+        Integer cookie = BRAssetManager.get(assets).addAssetPath(path);
+        return cookie != null && cookie > 0;
     }
 }
