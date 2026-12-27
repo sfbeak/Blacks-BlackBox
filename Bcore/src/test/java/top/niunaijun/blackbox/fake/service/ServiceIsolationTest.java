@@ -4,6 +4,7 @@ import android.app.IServiceConnection;
 import android.content.ComponentName;
 import android.content.Context;
 import android.os.IBinder;
+import android.os.RemoteException;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.ResolveInfo;
@@ -18,11 +19,14 @@ import org.mockito.MockedStatic;
 
 import java.io.File;
 import java.lang.reflect.Method;
+import java.lang.reflect.UndeclaredThrowableException;
 import java.nio.file.Files;
 
 import black.android.app.BRActivityThread;
 import black.android.app.BRContextImpl;
+import black.android.app.BRIServiceConnectionO;
 import black.android.app.ContextImplContext;
+import black.android.app.IServiceConnectionOContext;
 import black.android.content.pm.BRPackageManager;
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.BuildConfig;
@@ -35,6 +39,7 @@ import top.niunaijun.blackbox.fake.frameworks.BActivityManager;
 import top.niunaijun.blackbox.fake.frameworks.BPackageManager;
 import top.niunaijun.blackbox.proxy.ProxyManifest;
 import top.niunaijun.blackbox.utils.ProbeRoutes;
+import top.niunaijun.blackbox.utils.compat.BuildCompat;
 
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
@@ -330,6 +335,42 @@ public class ServiceIsolationTest {
 
     public interface Android16Connection extends IServiceConnection {
         void connected(ComponentName name, IBinder service, android.app.IBinderSession session, boolean dead);
+    }
+
+    @Test public void failedCallbackIsNotLoggedAsConnectedOrRetried() throws Exception {
+        routeFile();
+        File file = new File(cache.getRoot(), "litespace-components.txt");
+        assertTrue(file.createNewFile());
+        Android16Connection client = mock(Android16Connection.class);
+        IBinder token = mock(IBinder.class);
+        IBinder binder = mock(IBinder.class);
+        when(client.asBinder()).thenReturn(token);
+        ComponentName store = component("com.android.vending", "test.LocalService");
+        when(request.getComponent()).thenReturn(store);
+        ServiceConnectionDelegate proxy = (ServiceConnectionDelegate) ServiceConnectionDelegate.createProxy(client, request);
+        try (var sdk = mockStatic(BuildCompat.class); var bridge = mockStatic(BRIServiceConnectionO.class)) {
+            sdk.when(BuildCompat::isOreo).thenReturn(true);
+            IServiceConnectionOContext throwing = mock(IServiceConnectionOContext.class);
+            bridge.when(() -> BRIServiceConnectionO.get(client)).thenReturn(mock(IServiceConnectionOContext.class));
+            bridge.when(() -> BRIServiceConnectionO.getWithException(client)).thenReturn(throwing);
+            RemoteException remote = new RemoteException();
+            doThrow(new UndeclaredThrowableException(new Exception(remote)))
+                    .when(throwing).connected(store, binder, false);
+            assertSame(remote, assertThrows(RemoteException.class, () -> proxy.connected(null, binder, false)));
+
+            IllegalStateException rejected = new IllegalStateException("receiver rejected connection");
+            doThrow(rejected).when(client).connected(store, binder, null, false);
+            assertSame(rejected, assertThrows(IllegalStateException.class,
+                    () -> proxy.connected(null, binder, null, false)));
+            verify(throwing).connected(store, binder, false);
+            verify(client).connected(store, binder, null, false);
+            assertEquals(java.util.List.of(
+                    "stage=callback space=1 component=store result=failed",
+                    "stage=callback space=1 component=store result=failed"
+            ), Files.readAllLines(file.toPath()));
+        } finally {
+            ServiceConnectionDelegate.removeDelegate(token);
+        }
     }
 
     @Test public void callbacksRecordOnlyOutcomeAfterForwarding() throws Exception {

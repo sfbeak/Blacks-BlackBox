@@ -8,6 +8,7 @@ import android.os.RemoteException;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.UndeclaredThrowableException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 
@@ -62,18 +63,40 @@ public class ServiceConnectionDelegate extends IServiceConnection.Stub {
     }
 
     public void connected(ComponentName name, IBinder service, boolean dead) throws RemoteException {
-        if (BuildCompat.isOreo()) {
-            BRIServiceConnectionO.get(mConn).connected(mComponentName, service, dead);
-        } else {
-            mConn.connected(name, service);
+        try {
+            if (BuildCompat.isOreo()) {
+                BRIServiceConnectionO.getWithException(mConn).connected(mComponentName, service, dead);
+            } else {
+                mConn.connected(name, service);
+            }
+        } catch (UndeclaredThrowableException e) {
+            // BlackReflection wraps the receiver's exception before the Java proxy rethrows it.
+            Throwable cause = e.getUndeclaredThrowable();
+            if (cause != null && cause.getClass() == Exception.class && cause.getCause() != null) {
+                cause = cause.getCause();
+            }
+            throw callbackFailure(cause != null ? cause : e);
+        } catch (RemoteException | RuntimeException e) {
+            throw callbackFailure(e);
         }
         recordCallback(service, dead);
     }
 
+    private RuntimeException callbackFailure(Throwable cause) throws RemoteException {
+        recordCallback("failed");
+        if (cause instanceof RemoteException remote) throw remote;
+        if (cause instanceof RuntimeException runtime) return runtime;
+        if (cause instanceof Error error) throw error;
+        return new IllegalStateException(cause);
+    }
+
     private void recordCallback(IBinder service, boolean dead) {
+        recordCallback(dead ? "dead" : service == null ? "empty" : "binder");
+    }
+
+    private void recordCallback(String result) {
         if (mComponentName == null) return;
-        ProbeRoutes.component(mComponentName.getPackageName(), "callback", BActivityThread.getUserId(),
-                dead ? "dead" : service == null ? "empty" : "binder");
+        ProbeRoutes.component(mComponentName.getPackageName(), "callback", BActivityThread.getUserId(), result);
     }
 
     // Android 16+ signature (added to framework after this project was originally compiled).
@@ -89,20 +112,13 @@ public class ServiceConnectionDelegate extends IServiceConnection.Stub {
                     boolean.class
             );
             method.invoke(mConn, mComponentName != null ? mComponentName : name, service, session, dead);
-            recordCallback(service, dead);
-            return;
         } catch (InvocationTargetException e) {
-            Throwable cause = e.getCause();
-            if (cause instanceof RemoteException) {
-                throw (RemoteException) cause;
-            }
-            if (cause instanceof RuntimeException) {
-                throw (RuntimeException) cause;
-            }
-        } catch (Throwable ignored) {
-            // fall through
+            throw callbackFailure(e.getCause());
+        } catch (NoSuchMethodException | IllegalAccessException e) {
+            // Only fall back if the receiver has not been invoked.
+            connected(name, service, dead);
+            return;
         }
-
-        connected(name, service, dead);
+        recordCallback(service, dead);
     }
 }
