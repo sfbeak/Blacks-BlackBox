@@ -15,6 +15,7 @@ import android.os.Messenger;
 import android.os.RemoteException;
 import android.os.SystemClock;
 import android.text.InputType;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -54,6 +55,7 @@ public class ProbeActivity extends Activity {
         column.addView(missing);
         marker = new EditText(this);
         marker.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        marker.setImeOptions(EditorInfo.IME_FLAG_FORCE_ASCII | EditorInfo.IME_ACTION_DONE);
         marker.setHint("输入本空间 B 显示的 12 位标记");
         marker.setSingleLine();
         marker.setSaveEnabled(false);
@@ -70,7 +72,7 @@ public class ProbeActivity extends Activity {
 
     private void start(String value) {
         if (value != null && !value.matches("[0-9a-f]{12}")) {
-            marker.setError("请输入 12 位标记");
+            marker.setError("请输入 12 位标记。请切到英文键盘，只输入数字 0–9 和字母 a–f。");
             return;
         }
         expected = value;

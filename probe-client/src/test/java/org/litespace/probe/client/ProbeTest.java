@@ -12,6 +12,7 @@ import android.os.Message;
 import android.os.Messenger;
 import android.os.RemoteException;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -112,10 +113,17 @@ public class ProbeTest {
         assertEquals(2, client.unbinds);
     }
 
+    @Test public void markerRequestsAsciiFromKeyboard() {
+        EditText field = (EditText) controls.getChildAt(2);
+        EditorInfo info = new EditorInfo();
+        assertNotNull(field.onCreateInputConnection(info));
+        assertTrue((info.imeOptions & EditorInfo.IME_FLAG_FORCE_ASCII) != 0);
+    }
+
     @Test public void convertedMarkerDoesNotBindAndCanBeCorrected() {
         String marker = installB();
         assertEquals("", run("中文输入法456", 1));
-        assertNotNull(((EditText) controls.getChildAt(2)).getError());
+        assertTrue(((EditText) controls.getChildAt(2)).getError().toString().contains("英文键盘"));
         assertEquals(0, client.actions + client.explicit);
         assertEquals(0, state.getInt("received", 0));
         assertTrue(run(marker, 4).contains("10 次响应均正确"));
