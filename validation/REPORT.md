@@ -125,7 +125,7 @@ v5.1 将 T5 的记录、确认数据可删除、手动卸载、复查分开，T6
 - **来源**　经用户许可，在 User 0 测试了上表中的 APKPure 单文件样本。未从系统 microG、FakeStore 或 OurPlay 导入组件。两个空间都没有安装 `com.google.android.gms` 或 `com.google.android.gsf`。
 - **启动**　v5 能进入商店登录页，后台进程崩溃。v6 的同一测试未复现崩溃。未登录、未测试购买，测试人员未向专有服务发起绑定或构造测试请求。
 - **解析**　按包名 `com.android.vending` 和动作 `com.android.vending.securedatatransfer.IAntiTamperKeyTransferService` 查询各自空间的包管理器。User 0 返回上表的目标组件，包名匹配、应用和服务均启用、服务已导出。User 1 仍显示「本空间未安装」和「密钥传输服务未解析到或未启用」。这次检查仅覆盖服务解析，未检验服务能否正常响应。
-- **下一步**　转入 P2，以自建样例测试分包与图形。如果必须引入完整 GMS，先记录原因并暂停接入。P3 原签名国际服 `com.elementagames.silverpalace.google`、P4 真实更新保留数据与 OurPlay 对照均未执行。先前的 `KeyImportException` 仍未验证是否解决。
+- **下一步**　转入 P2，以自建样例测试分包与图形。如果必须引入完整 GMS，先记录原因并暂停接入。P3 原签名游戏启动、P4 真实更新保留数据与 OurPlay 对照均未执行。先前的 `KeyImportException` 仍未验证是否解决。
 - **回退**　强行停止 LiteSpace，继续使用原有 OurPlay。不要动系统商店或系统分区。回退开发改动仅在开发分支进行。确认测试包内没有未同步的唯一数据后再考虑卸载。
 
 ## 复现
